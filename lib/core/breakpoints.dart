@@ -1,7 +1,7 @@
 ﻿import 'package:flutter/widgets.dart';
 
 class Breakpoints {
-  static const double small = 600;
+  static const double small = 500;
   static const double medium = 900;
   static const double large = 1200;
 
