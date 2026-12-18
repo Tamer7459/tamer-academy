@@ -581,6 +581,43 @@ class _CourseEditScreenState extends State<CourseEditScreen> {
                       final lang = Localizations.of<AppLocalizations>(context, AppLocalizations)!.languageCode;
                       final dbTracks = snap.data ?? [];
 
+                      WidgetsBinding.instance.addPostFrameCallback((_) async {
+                        if (!context.mounted) return;
+                        final hasAi = dbTracks.any(
+                          (tr) =>
+                              tr.id == 'ai_automation' ||
+                              tr.name.ar.contains('أتمتة'),
+                        );
+                        if (!hasAi && dbTracks.isNotEmpty) {
+                          try {
+                            await context.read<DatabaseService>().saveTrack(
+                                  Track(
+                                    id: 'ai_automation',
+                                    name: const LocalizedText(
+                                      ar: 'أتمتة الذكاء الاصطناعي',
+                                      en: 'AI Automation',
+                                      fr: 'Automatisation IA',
+                                    ),
+                                    description: const LocalizedText(
+                                      ar: 'تعلم بناء وكلاء الذكاء الاصطناعي والأتمتة',
+                                      en: 'Build AI agents and automation workflows',
+                                      fr: 'Créer des agents IA',
+                                    ),
+                                    tags: const LocalizedText(
+                                      ar: 'AI, Python, LLMs, Automation',
+                                      en: 'AI, Python, LLMs, Automation',
+                                      fr: 'IA, Python, LLMs, Automation',
+                                    ),
+                                    icon: 'memory_rounded',
+                                    color: 0xFF8B5CF6,
+                                    order: 3,
+                                    published: true,
+                                  ),
+                                );
+                          } catch (_) {}
+                        }
+                      });
+
                       // Prefer live DB tracks so newly created specialties show immediately.
                       const legacyIds = {
                         '1787326651194000': 'web',
@@ -620,6 +657,8 @@ class _CourseEditScreenState extends State<CourseEditScreen> {
 
                       return DropdownButtonFormField<String>(
                         value: effectiveValue,
+                        isExpanded: true,
+                        menuMaxHeight: 300,
                         decoration: InputDecoration(labelText: t('track')),
                         items: items,
                         onChanged: (v) => setState(() => _track = v ?? effectiveValue),

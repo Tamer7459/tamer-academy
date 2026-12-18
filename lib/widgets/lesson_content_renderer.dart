@@ -1,7 +1,9 @@
 // ignore_for_file: unused_import
 import 'dart:convert';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_highlight/flutter_highlight.dart';
 import 'package:highlight/languages/xml.dart';
 import 'package:highlight/languages/dart.dart';
@@ -133,6 +135,29 @@ class LessonContentRenderer extends StatelessWidget {
       return true;
     }
     return false;
+  }
+
+  @visibleForTesting
+  static bool isImageUrl(String text) => _isDirectImageUrl(text);
+
+  Future<void> _openLink(BuildContext context, String rawUrl) async {
+    final url = rawUrl.replaceAll('\u200B', '').trim();
+    final uri = Uri.tryParse(url);
+    if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) return;
+    try {
+      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!ok && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(url), behavior: SnackBarBehavior.floating),
+        );
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(url), behavior: SnackBarBehavior.floating),
+        );
+      }
+    }
   }
 
   @override
@@ -275,6 +300,7 @@ class LessonContentRenderer extends StatelessWidget {
           padding: const EdgeInsets.only(top: 16, bottom: 8),
           child: _RichText(
             text: text,
+            onLinkTap: (url) => _openLink(context, url),
             style: theme.textTheme.titleLarge!.copyWith(
               fontWeight: FontWeight.w800,
               fontSize: level <= 2 ? 22 : 18,
@@ -303,6 +329,7 @@ class LessonContentRenderer extends StatelessWidget {
           ),
           child: _RichText(
             text: text,
+            onLinkTap: (url) => _openLink(context, url),
             style: TextStyle(fontSize: fontSize, height: 1.7),
           ),
         ));
@@ -348,7 +375,11 @@ class LessonContentRenderer extends StatelessWidget {
       flushLists();
       children.add(Padding(
         padding: const EdgeInsets.only(bottom: 10),
-        child: _RichText(text: line, style: TextStyle(fontSize: fontSize, height: 1.8)),
+        child: _RichText(
+          text: line,
+          style: TextStyle(fontSize: fontSize, height: 1.8),
+          onLinkTap: (url) => _openLink(context, url),
+        ),
       ));
       i++;
     }
@@ -371,7 +402,11 @@ class LessonContentRenderer extends StatelessWidget {
         if (text.isNotEmpty) {
           widgets.add(Padding(
             padding: const EdgeInsets.only(bottom: 6),
-            child: _RichText(text: text, style: TextStyle(fontSize: fontSize, height: 1.8)),
+            child: _RichText(
+              text: text,
+              style: TextStyle(fontSize: fontSize, height: 1.8),
+              onLinkTap: (url) => _openLink(context, url),
+            ),
           ));
         }
       }
@@ -386,7 +421,11 @@ class LessonContentRenderer extends StatelessWidget {
       if (text.isNotEmpty) {
         widgets.add(Padding(
           padding: const EdgeInsets.only(top: 6, bottom: 6),
-          child: _RichText(text: text, style: TextStyle(fontSize: fontSize, height: 1.8)),
+          child: _RichText(
+            text: text,
+            style: TextStyle(fontSize: fontSize, height: 1.8),
+            onLinkTap: (url) => _openLink(context, url),
+          ),
         ));
       }
     }
@@ -457,7 +496,11 @@ class LessonContentRenderer extends StatelessWidget {
     if (openAiImages != null) {
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: openAiImages);
     }
-    return _RichText(text: rawText, style: TextStyle(fontSize: fontSize, height: 1.7));
+    return _RichText(
+      text: rawText,
+      style: TextStyle(fontSize: fontSize, height: 1.7),
+      onLinkTap: (url) => _openLink(context, url),
+    );
   }
 
   Widget _buildImage(BuildContext context, String rawUrl, {String? alt}) {
@@ -711,6 +754,7 @@ class LessonContentRenderer extends StatelessWidget {
                   child: _RichText(
                     text: cell,
                     style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Colors.white, height: 1.6),
+                    onLinkTap: (url) => _openLink(context, url),
                   ),
                 )).toList(),
               ),
@@ -721,6 +765,7 @@ class LessonContentRenderer extends StatelessWidget {
                   child: _RichText(
                     text: cell,
                     style: TextStyle(fontSize: fontSize, height: 1.7, color: theme.colorScheme.onSurface),
+                    onLinkTap: (url) => _openLink(context, url),
                   ),
                 )).toList(),
               )),
@@ -816,26 +861,69 @@ class LessonContentRenderer extends StatelessWidget {
   }
 }
 
-class _RichText extends StatelessWidget {
+class _RichText extends StatefulWidget {
   final String text;
   final TextStyle style;
-  const _RichText({required this.text, required this.style});
+  final void Function(String url)? onLinkTap;
+  const _RichText({required this.text, required this.style, this.onLinkTap});
+
+  @override
+  State<_RichText> createState() => _RichTextState();
+}
+
+class _RichTextState extends State<_RichText> {
+  final _recognizers = <TapGestureRecognizer>[];
+
+  @override
+  void dispose() {
+    for (final r in _recognizers) {
+      r.dispose();
+    }
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    for (final r in _recognizers) {
+      r.dispose();
+    }
+    _recognizers.clear();
     final spans = <TextSpan>[];
 
-    var remaining = text;
-    final combined = RegExp(r'(`[^`]+`|\*\*[^*]+\*\*|(?<!\*)\*[^*]+\*(?!\*))');
-    final matches = combined.allMatches(remaining).toList();
+    final text = widget.text;
+    final style = widget.style;
+    final combined = RegExp(r'(\[[^\]]+\]\([^)]+\)|`[^`]+`|\*\*[^*]+\*\*|(?<!\*)\*[^*]+\*(?!\*))');
+    final matches = combined.allMatches(text).toList();
     var lastEnd = 0;
 
     for (final m in matches) {
       if (m.start > lastEnd) {
-        spans.add(TextSpan(text: remaining.substring(lastEnd, m.start)));
+        spans.add(TextSpan(text: text.substring(lastEnd, m.start)));
       }
       final token = m.group(0)!;
-      if (token.startsWith('`')) {
+      if (token.startsWith('[')) {
+        final link = RegExp(r'^\[([^\]]+)\]\(([^)]+)\)$').firstMatch(token);
+        if (link != null) {
+          if (widget.onLinkTap != null) {
+            final url = link.group(2)!;
+            final recognizer = TapGestureRecognizer()..onTap = () => widget.onLinkTap!(url);
+            _recognizers.add(recognizer);
+            spans.add(TextSpan(
+              text: link.group(1),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.primary,
+                decoration: TextDecoration.underline,
+                fontWeight: FontWeight.w600,
+              ),
+              recognizer: recognizer,
+            ));
+          } else {
+            spans.add(TextSpan(text: link.group(1)));
+          }
+        } else {
+          spans.add(TextSpan(text: token));
+        }
+      } else if (token.startsWith('`')) {
         final code = token.substring(1, token.length - 1);
         spans.add(TextSpan(
           text: code,
@@ -854,8 +942,8 @@ class _RichText extends StatelessWidget {
       }
       lastEnd = m.end;
     }
-    if (lastEnd < remaining.length) {
-      spans.add(TextSpan(text: remaining.substring(lastEnd)));
+    if (lastEnd < text.length) {
+      spans.add(TextSpan(text: text.substring(lastEnd)));
     }
 
     return Text.rich(
