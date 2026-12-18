@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../utils/web_utils_stub.dart' if (dart.library.html) '../utils/web_utils.dart' as web_utils;
 
@@ -24,10 +27,14 @@ class _RootScreenState extends State<RootScreen> {
   AppUser? _appUser;
   bool _loading = true;
   bool _hookSetup = false;
+  int _initialIndex = 1;
+  String? _activeUid;
+  String? _subscribedUid;
 
   @override
   void initState() {
     super.initState();
+    _loadInitialIndex();
     _listenAuth();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       try {
@@ -41,41 +48,130 @@ class _RootScreenState extends State<RootScreen> {
     }
   }
 
+  /// نقرأ فهرس الصفحة المحفوظ مسبقاً حتى لا نضطر لعرض مؤشر تحميل ثانٍ.
+  Future<void> _loadInitialIndex() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getInt('home_shell_page_index') ?? 1;
+      if (mounted) _initialIndex = saved.clamp(1, 5);
+    } catch (_) {}
+  }
+
   void _listenAuth() {
     final auth = context.read<AuthService>();
     final db = context.read<DatabaseService>();
 
-    auth.userStream.listen((User? user) async {
+    // مسار سريع: إذا كان Firebase يعرف المستخدم مباشرة (بدون انتظار أول حدث stream).
+    final current = auth.currentUser;
+    if (current != null) {
+      _loadUser(current, db);
+    }
+
+    auth.userStream.listen((User? user) {
       if (user == null) {
-        setState(() {
-          _appUser = null;
-          _loading = false;
-        });
+        _activeUid = null;
+        if (mounted) {
+          setState(() {
+            _appUser = null;
+            _loading = false;
+          });
+        }
         return;
       }
-      AppUser? appUser = await db.getUser(user.uid);
-      if (appUser == null) {
-        appUser = AppUser(
-          uid: user.uid,
-          name: user.displayName ?? user.email!.split('@').first,
-          email: user.email ?? '',
-          photoUrl: user.photoURL ?? '',
-          createdAt: DateTime.now(),
-        );
+      _loadUser(user, db);
+    });
+  }
+
+  Future<void> _loadUser(User user, DatabaseService db) async {
+    if (_activeUid == user.uid) return;
+    _activeUid = user.uid;
+
+    // 1) اعرض المستخدم من الكاش المحلي فوراً (بدون انتظار الشبكة).
+    final cached = await _readCachedUser(user.uid);
+    if (cached != null && mounted && _activeUid == user.uid) {
+      setState(() {
+        _appUser = cached;
+        _loading = false;
+      });
+    }
+
+    // 2) حدّث البيانات من Firestore في الخلفية.
+    AppUser? appUser;
+    try {
+      appUser = await db.getUser(user.uid);
+    } catch (_) {
+      appUser = null;
+    }
+    if (appUser == null) {
+      appUser = AppUser(
+        uid: user.uid,
+        name: user.displayName ?? user.email?.split('@').first ?? 'Student',
+        email: user.email ?? '',
+        photoUrl: user.photoURL ?? '',
+        createdAt: DateTime.now(),
+      );
+      try {
         await db.createUser(appUser);
-      }
-      if (mounted) {
-        setState(() {
-          _appUser = appUser;
-          _loading = false;
-        });
-      }
+      } catch (_) {}
+    }
+    if (!mounted || _activeUid != user.uid) return;
+    _writeCachedUser(appUser);
+    setState(() {
+      _appUser = appUser;
+      _loading = false;
+    });
+
+    // 3) تابع التحديثات الحية.
+    if (_subscribedUid != user.uid) {
+      _subscribedUid = user.uid;
       db.userStream(user.uid).listen((u) {
-        if (u != null && mounted) {
+        if (u != null && mounted && _activeUid == user.uid) {
+          _writeCachedUser(u);
           setState(() => _appUser = u);
         }
       });
-    });
+    }
+  }
+
+  Future<AppUser?> _readCachedUser(String uid) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('cached_app_user_$uid');
+      if (raw == null) return null;
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      return AppUser(
+        uid: uid,
+        name: map['name'] as String? ?? '',
+        email: map['email'] as String? ?? '',
+        photoUrl: map['photoUrl'] as String? ?? '',
+        role: map['role'] as String? ?? 'student',
+        accessCourses:
+            (map['accessCourses'] as List?)?.cast<String>() ?? const [],
+        createdAt: DateTime.fromMillisecondsSinceEpoch(
+          (map['createdAtMs'] as num?)?.toInt() ?? 0,
+        ),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _writeCachedUser(AppUser user) {
+    try {
+      SharedPreferences.getInstance().then((prefs) {
+        prefs.setString(
+          'cached_app_user_${user.uid}',
+          jsonEncode({
+            'name': user.name,
+            'email': user.email,
+            'photoUrl': user.photoUrl,
+            'role': user.role,
+            'accessCourses': user.accessCourses,
+            'createdAtMs': user.createdAt.millisecondsSinceEpoch,
+          }),
+        );
+      });
+    } catch (_) {}
   }
 
   @override
@@ -98,7 +194,7 @@ class _RootScreenState extends State<RootScreen> {
     if (_appUser == null) {
       return const LandingScreen();
     }
-    return HomeShell(user: _appUser!);
+    return HomeShell(user: _appUser!, initialIndex: _initialIndex);
   }
 }
 

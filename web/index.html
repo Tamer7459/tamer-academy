@@ -48,7 +48,7 @@
       align-items: center;
       z-index: 99999;
       background: #0B0B0D;
-      transition: opacity 0.4s ease;
+      transition: opacity 0.12s ease;
     }
     #loading.fade-out {
       opacity: 0;
@@ -107,7 +107,7 @@
         gp.style.setProperty('opacity', '0', 'important');
         gp.style.setProperty('visibility', 'hidden', 'important');
       }
-    }, 5);
+    }, 25);
 
     var _obs = new MutationObserver(function(mutations) {
       if (_splashReady) return;
@@ -145,7 +145,7 @@
       var el = document.getElementById('loading');
       if (el) {
         el.classList.add('fade-out');
-        setTimeout(function() { el.remove(); }, 500);
+        setTimeout(function() { el.remove(); }, 140);
       }
     });
 
@@ -162,7 +162,7 @@
         var el = document.getElementById('loading');
         if (el) {
           el.classList.add('fade-out');
-          setTimeout(function() { el.remove(); }, 500);
+          setTimeout(function() { el.remove(); }, 140);
         }
       }
     }, 12000);

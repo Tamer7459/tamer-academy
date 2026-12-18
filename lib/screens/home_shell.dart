@@ -20,34 +20,16 @@ const _kPageIndexKey = 'home_shell_page_index';
 
 class HomeShell extends StatefulWidget {
   final AppUser user;
-  const HomeShell({super.key, required this.user});
+  final int initialIndex;
+  const HomeShell({super.key, required this.user, this.initialIndex = 1});
 
   @override
   State<HomeShell> createState() => _HomeShellState();
 }
 
 class _HomeShellState extends State<HomeShell> {
-  int _index = 0;
-  bool _loaded = false;
+  late int _index = widget.initialIndex;
   bool _sidebarCollapsed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadIndex();
-  }
-
-  Future<void> _loadIndex() async {
-    final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getInt(_kPageIndexKey) ?? 1;
-    const maxIndex = 5;
-    if (mounted) {
-      setState(() {
-        _index = saved.clamp(0, maxIndex);
-        _loaded = true;
-      });
-    }
-  }
 
   void _goTo(int index) async {
     setState(() => _index = index);
@@ -201,10 +183,6 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_loaded) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
-
     final user = widget.user;
     final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations)!;
     final t = l10n.t;

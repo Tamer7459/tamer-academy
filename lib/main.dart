@@ -24,17 +24,8 @@ Future<void> main() async {
     await Firebase.initializeApp();
   }
   // Supabase لتخفيف ضغط Firebase (قراءات/كتابات/تخزين) — يبقى Firebase Auth هو المصدر
-  try {
-    await Supabase.initialize(
-      url: AppConstants.supabaseUrl,
-      anonKey: AppConstants.supabaseAnonKey,
-      // Reuse Firebase Auth as Supabase's trusted third-party identity.
-      // The Supabase project must have the Firebase integration enabled.
-      accessToken: () async => FirebaseAuth.instance.currentUser?.getIdToken(),
-    );
-  } catch (e) {
-    debugPrint('Supabase init failed (fallback to Firebase): $e');
-  }
+  // يُهيأ Supabase في الخلفية حتى لا يؤخر ظهور أول إطار في التطبيق.
+  _initSupabase();
   // Keep failed widgets inside the Animus palette instead of Flutter's default
   // large grey error surface, which looks like a broken settings panel.
   ErrorWidget.builder = (details) {
@@ -75,6 +66,21 @@ Future<void> main() async {
     );
   };
   runApp(const TamerAcademyApp());
+}
+
+/// تهيئة Supabase في الخلفية (قراءات/كتابات/تخزين فقط، Firebase Auth يبقى الأساس).
+Future<void> _initSupabase() async {
+  try {
+    await Supabase.initialize(
+      url: AppConstants.supabaseUrl,
+      anonKey: AppConstants.supabaseAnonKey,
+      // Reuse Firebase Auth as Supabase's trusted third-party identity.
+      // The Supabase project must have the Firebase integration enabled.
+      accessToken: () async => FirebaseAuth.instance.currentUser?.getIdToken(),
+    );
+  } catch (e) {
+    debugPrint('Supabase init failed (fallback to Firebase): $e');
+  }
 }
 
 class TamerAcademyApp extends StatelessWidget {
