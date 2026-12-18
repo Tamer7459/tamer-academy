@@ -28,48 +28,23 @@ class HoverCard extends StatefulWidget {
 class _HoverCardState extends State<HoverCard> with SingleTickerProviderStateMixin {
   bool _hovered = false;
   bool _pressed = false;
-  late final AnimationController _pulseCtrl;
-  late final Animation<double> _pulse;
 
   @override
   void initState() {
     super.initState();
-    _pulseCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200));
-    _pulse = Tween<double>(begin: 0, end: 1).animate(CurvedAnimation(parent: _pulseCtrl, curve: Curves.easeInOutSine));
-    // Auto pulse on mobile so effect is visible without mouse
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final w = MediaQuery.maybeOf(context)?.size.width ?? 800;
-      if (w < 700) {
-        _pulseCtrl.repeat(reverse: true);
-        // periodic hover flash
-        Future.doWhile(() async {
-          if (!mounted) return false;
-          await Future.delayed(const Duration(milliseconds: 2800));
-          if (!mounted) return false;
-          setState(() => _hovered = true);
-          await Future.delayed(const Duration(milliseconds: 650));
-          if (!mounted) return false;
-          setState(() => _hovered = false);
-          return mounted;
-        });
-      }
-    });
   }
 
   @override
   void dispose() {
-    _pulseCtrl.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.maybeOf(context)?.size.width != null && MediaQuery.of(context).size.width < 700;
-    final pulseVal = isMobile ? _pulse.value : 0.0;
-    final effectiveHovered = _hovered || (isMobile && pulseVal > 0.5);
-    final scale = _pressed ? 0.98 : (effectiveHovered ? widget.hoverScale : 1.0 + pulseVal * 0.008);
-    final shadow = effectiveHovered ? widget.hoverElevation : 4.0 + pulseVal * 4;
+    final effectiveHovered = _hovered;
+    final scale = _pressed ? 0.98 : (effectiveHovered ? widget.hoverScale : 1.0);
+    final shadow = effectiveHovered ? widget.hoverElevation : 4.0;
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
@@ -81,7 +56,6 @@ class _HoverCardState extends State<HoverCard> with SingleTickerProviderStateMix
         }),
         onTapUp: (_) async {
           setState(() => _pressed = false);
-          await Future.delayed(const Duration(milliseconds: 500));
           if (mounted) setState(() => _hovered = false);
         },
         onTapCancel: () => setState(() {
@@ -102,9 +76,9 @@ class _HoverCardState extends State<HoverCard> with SingleTickerProviderStateMix
                 BoxShadow(
                   color: effectiveHovered
                       ? Colors.black.withValues(alpha: 0.09)
-                      : Colors.black.withValues(alpha: 0.04 + pulseVal * 0.02),
+                      : Colors.black.withValues(alpha: 0.04),
                   blurRadius: shadow,
-                  offset: Offset(0, effectiveHovered ? 8 : 4 + pulseVal * 2),
+                  offset: Offset(0, effectiveHovered ? 8 : 4),
                 ),
                 if (effectiveHovered)
                   BoxShadow(
@@ -146,39 +120,44 @@ class FadeSlideIn extends StatefulWidget {
 }
 
 class _FadeSlideInState extends State<FadeSlideIn> with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-  late final Animation<double> _opacity;
-  late final Animation<Offset> _slide;
+  AnimationController? _ctrl;
+  Animation<double>? _opacity;
+  Animation<Offset>? _slide;
+  bool _reduceMotion = false;
 
   @override
   void initState() {
     super.initState();
-    _ctrl = AnimationController(vsync: this, duration: widget.duration);
-    _opacity = Tween<double>(begin: widget.beginOpacity, end: 1).animate(
-      CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic),
-    );
-    _slide = Tween<Offset>(begin: widget.offset, end: Offset.zero).animate(
-      CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic),
-    );
-    Future.delayed(widget.delay, () {
-      if (mounted) _ctrl.forward();
-    });
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (!_reduceMotion) {
+      _ctrl = AnimationController(vsync: this, duration: widget.duration);
+      _opacity = Tween<double>(begin: widget.beginOpacity, end: 1).animate(
+        CurvedAnimation(parent: _ctrl!, curve: Curves.easeOutCubic),
+      );
+      _slide = Tween<Offset>(begin: widget.offset, end: Offset.zero).animate(
+        CurvedAnimation(parent: _ctrl!, curve: Curves.easeOutCubic),
+      );
+      Future.delayed(widget.delay, () {
+        if (mounted) _ctrl!.forward();
+      });
+    }
   }
 
   @override
   void dispose() {
-    _ctrl.dispose();
+    _ctrl?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_reduceMotion) return widget.child;
     return AnimatedBuilder(
-      animation: _ctrl,
+      animation: _ctrl!,
       builder: (context, child) => Opacity(
-        opacity: _opacity.value,
+        opacity: _opacity!.value,
         child: Transform.translate(
-          offset: Offset(_slide.value.dx, _slide.value.dy),
+          offset: Offset(_slide!.value.dx, _slide!.value.dy),
           child: child,
         ),
       ),
@@ -266,48 +245,28 @@ class HoverButton extends StatefulWidget {
   State<HoverButton> createState() => _HoverButtonState();
 }
 
-class _HoverButtonState extends State<HoverButton> with SingleTickerProviderStateMixin {
+class _HoverButtonState extends State<HoverButton> {
   bool _hovered = false;
-  late final AnimationController _pulseCtrl;
+
   @override
   void initState() {
     super.initState();
-    _pulseCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 2000))..repeat(reverse: true);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final w = MediaQuery.maybeOf(context)?.size.width ?? 800;
-      if (w < 700) {
-        Future.doWhile(() async {
-          if (!mounted) return false;
-          await Future.delayed(const Duration(milliseconds: 2600));
-          if (!mounted) return false;
-          setState(() => _hovered = true);
-          await Future.delayed(const Duration(milliseconds: 550));
-          if (!mounted) return false;
-          setState(() => _hovered = false);
-          return mounted;
-        });
-      }
-    });
   }
 
   @override
   void dispose() {
-    _pulseCtrl.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = MediaQuery.maybeOf(context)?.size.width != null && MediaQuery.of(context).size.width < 700;
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
         onTapDown: (_) => setState(() => _hovered = true),
-        onTapUp: (_) async {
-          await Future.delayed(const Duration(milliseconds: 400));
-          if (mounted) setState(() => _hovered = false);
+        onTapUp: (_) {
+          setState(() => _hovered = false);
         },
         onTapCancel: () => setState(() => _hovered = false),
         child: AnimatedScale(
@@ -319,9 +278,7 @@ class _HoverButtonState extends State<HoverButton> with SingleTickerProviderStat
             decoration: BoxDecoration(
               boxShadow: _hovered
                   ? [BoxShadow(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25), blurRadius: 16, offset: const Offset(0, 6))]
-                  : isMobile
-                      ? [BoxShadow(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08 + 0.04 * _pulseCtrl.value), blurRadius: 10)]
-                      : [],
+                  : [],
               borderRadius: BorderRadius.circular(16),
             ),
             child: widget.child,

@@ -34,18 +34,19 @@ class _AnimusBackgroundState extends State<AnimusBackground> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final isNarrow = MediaQuery.sizeOf(context).width < 600;
 
     return MouseRegion(
-      onHover: kIsWeb
+      onHover: kIsWeb && !isNarrow
           ? (event) => setState(() {
               _pointer = event.localPosition;
               _pointerVisible = true;
             })
           : null,
-      onExit: kIsWeb ? (_) => setState(() => _pointerVisible = false) : null,
+      onExit: kIsWeb && !isNarrow ? (_) => setState(() => _pointerVisible = false) : null,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final glowSize = constraints.maxWidth < 600 ? 320.0 : 520.0;
+          final glowSize = isNarrow ? 200.0 : 520.0;
           return Stack(
             fit: StackFit.expand,
             children: [
@@ -66,14 +67,15 @@ class _AnimusBackgroundState extends State<AnimusBackground> {
                   ),
                 ),
               ),
-              if (widget.showGlow && !reduceMotion) ...[
+              // على الشاشات الصغيرة أو عند تفعيل تقليل الحركة: كرات توهج أقل بكثير
+              if (widget.showGlow && !reduceMotion && !isNarrow) ...[
                 Positioned.fill(
                   child: GradientOrb(
                     color: const Color(0xFFC1232C).withValues(alpha: 0.24),
                     size: 620,
                     start: const Offset(-0.8, -0.5),
                     end: const Offset(0.6, 0.6),
-                    duration: const Duration(seconds: 24),
+                    duration: const Duration(seconds: 48),
                   ),
                 ),
                 Positioned.fill(
@@ -82,20 +84,22 @@ class _AnimusBackgroundState extends State<AnimusBackground> {
                     size: 560,
                     start: const Offset(0.9, 0.4),
                     end: const Offset(-0.5, -0.4),
-                    duration: const Duration(seconds: 28),
+                    duration: const Duration(seconds: 56),
                   ),
                 ),
+              ] else if (widget.showGlow && !reduceMotion && isNarrow) ...[
+                // على الموبايل: كرة توهج واحدة فقط وبطيئة جداً
                 Positioned.fill(
                   child: GradientOrb(
-                    color: const Color(0xFFD4A64A).withValues(alpha: 0.14),
-                    size: 440,
-                    start: const Offset(-0.2, 0.8),
-                    end: const Offset(0.9, -0.3),
-                    duration: const Duration(seconds: 32),
+                    color: const Color(0xFFC1232C).withValues(alpha: 0.12),
+                    size: 340,
+                    start: const Offset(-0.5, -0.5),
+                    end: const Offset(0.5, 0.5),
+                    duration: const Duration(seconds: 72),
                   ),
                 ),
               ],
-              if (widget.showGlow)
+              if (widget.showGlow && !isNarrow)
                 AnimatedPositioned(
                   duration: reduceMotion
                       ? Duration.zero
@@ -138,7 +142,7 @@ class _AnimusBackgroundState extends State<AnimusBackground> {
                         color: isDark
                             ? const Color(0xFF565258).withValues(alpha: 0.16)
                             : const Color(0xFFD9D2C3).withValues(alpha: 0.4),
-                        spacing: 42,
+                        spacing: isNarrow ? 60 : 42,
                       ),
                     ),
                   ),
@@ -160,30 +164,30 @@ class _AnimusBackgroundState extends State<AnimusBackground> {
                   ),
                 ),
               widget.child,
-              if (widget.showGlow && !reduceMotion)
+              if (widget.showGlow && !reduceMotion && !isNarrow)
                 Positioned.fill(
                   child: IgnorePointer(
                     child: Opacity(
-                      opacity: 0.72,
+                      opacity: 0.5,
                       child: Stack(
                         children: [
                           GradientOrb(
                             color: const Color(
                               0xFFC1232C,
-                            ).withValues(alpha: 0.12),
+                            ).withValues(alpha: 0.10),
                             size: 620,
                             start: const Offset(-0.8, 0.6),
                             end: const Offset(0.5, -0.4),
-                            duration: const Duration(seconds: 26),
+                            duration: const Duration(seconds: 52),
                           ),
                           GradientOrb(
                             color: const Color(
                               0xFF5CC8FF,
-                            ).withValues(alpha: 0.08),
+                            ).withValues(alpha: 0.06),
                             size: 520,
                             start: const Offset(0.8, -0.3),
                             end: const Offset(-0.3, 0.7),
-                            duration: const Duration(seconds: 30),
+                            duration: const Duration(seconds: 60),
                           ),
                         ],
                       ),

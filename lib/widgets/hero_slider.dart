@@ -22,7 +22,14 @@ class _HeroSliderState extends State<HeroSlider> {
   @override
   void initState() {
     super.initState();
-    _startTimer();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final w = MediaQuery.of(context).size.width;
+      final reduceMotion = MediaQuery.disableAnimationsOf(context);
+      if (w >= 600 && !reduceMotion) {
+        _startTimer();
+      }
+    });
   }
 
   @override
@@ -56,6 +63,7 @@ class _HeroSliderState extends State<HeroSlider> {
     final t = l10n.t;
     final w = MediaQuery.of(context).size.width;
     final isMobile = w < 600;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     final slides = [
       _SlideData(

@@ -33,15 +33,25 @@ class GradientOrb extends StatefulWidget {
 class _GradientOrbState extends State<GradientOrb> with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _animation;
+  bool _reduceMotion = false;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(vsync: this, duration: widget.duration)
-      ..repeat(reverse: true);
-    _animation = Tween<double>(begin: 0, end: 1).animate(
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (_reduceMotion) {
+      // عند تقليل الحركة: عرض ثابت بدون أنيميشن
+      _controller = AnimationController(vsync: this, duration: const Duration(seconds: 1));
+    } else {
+      _controller = AnimationController(vsync: this, duration: widget.duration)
+        ..repeat(reverse: true);
+    }
+    _animation = Tween<double>(begin: 0, end: 0.5).animate(
       CurvedAnimation(parent: _controller, curve: DTokens.curveCinematic),
     );
+    if (!_reduceMotion) {
+      _controller.forward();
+    }
   }
 
   @override
@@ -52,31 +62,32 @@ class _GradientOrbState extends State<GradientOrb> with SingleTickerProviderStat
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _animation,
-      builder: (context, _) {
-        final dx = lerpDouble(widget.start.dx, widget.end.dx, _animation.value)!;
-        final dy = lerpDouble(widget.start.dy, widget.end.dy, _animation.value)!;
-        return Positioned.fill(
-          child: Align(
-            alignment: Alignment(dx, dy),
-            child: Container(
-              width: widget.size,
-              height: widget.size,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    widget.color.withValues(alpha: 0.20),
-                    widget.color.withValues(alpha: 0),
-                  ],
-                  stops: const [0.0, 0.7],
-                ),
-              ),
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (reduceMotion && !_reduceMotion) {
+      // تغير الإعداد أثناء التشغيل
+      _reduceMotion = true;
+      _controller.stop();
+    }
+    final dx = lerpDouble(widget.start.dx, widget.end.dx, _animation.value)!;
+    final dy = lerpDouble(widget.start.dy, widget.end.dy, _animation.value)!;
+    return Positioned.fill(
+      child: Align(
+        alignment: Alignment(dx, dy),
+        child: Container(
+          width: widget.size,
+          height: widget.size,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: RadialGradient(
+              colors: [
+                widget.color.withValues(alpha: 0.20),
+                widget.color.withValues(alpha: 0),
+              ],
+              stops: const [0.0, 0.7],
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
