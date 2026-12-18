@@ -26,7 +26,8 @@ class FileAttachment {
       storagePath: map['storagePath'] as String? ?? '',
       uploadedAt: map['uploadedAt'] is Timestamp
           ? (map['uploadedAt'] as Timestamp).toDate()
-          : DateTime.tryParse(map['uploadedAt']?.toString() ?? '') ?? DateTime.now(),
+          : DateTime.tryParse(map['uploadedAt']?.toString() ?? '') ??
+                DateTime.now(),
     );
   }
 
@@ -45,14 +46,25 @@ class FileAttachment {
     'image/png', 'image/jpeg', 'image/webp',
     'application/pdf', 'text/plain',
     'text/x-python', 'text/x-dart', 'application/javascript',
+    // كود البرمجة الأمامي — HTML / CSS / JS / JSX
+    'text/html',
+    'text/css',
+    'text/javascript',
+    'text/jsx',
+    'application/javascript',
+    'application/jsx',
+    'application/json',
   ];
 
-  static const int maxFileSizeBytes = 10 * 1024 * 1024;
-  static const int maxFilesPerSubmission = 5;
+  static const int maxFileSizeBytes = 50 * 1024 * 1024;
+  static const int maxFilesPerSubmission = 10;
 
   static String sanitizeFileName(String name) {
     var cleaned = name.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1F\x7F]'), '_');
-    cleaned = cleaned.replaceAll(RegExp(r'[\u200E\u200F\u202A-\u202E\u2066-\u2069]'), '');
+    cleaned = cleaned.replaceAll(
+      RegExp(r'[\u200E\u200F\u202A-\u202E\u2066-\u2069]'),
+      '',
+    );
     if (cleaned.length > 100) cleaned = cleaned.substring(0, 100);
     return cleaned.isEmpty ? 'file' : cleaned;
   }

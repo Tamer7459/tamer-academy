@@ -25,9 +25,12 @@ class AdminDashboard extends StatelessWidget {
     final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations)!;
     final t = l10n.t;
     final db = context.watch<DatabaseService>();
+    final textScaleLimit = MediaQuery.sizeOf(context).width >= Breakpoints.large
+        ? 0.9
+        : 1.0;
 
     return MediaQuery.withClampedTextScaling(
-      maxScaleFactor: 1.0,
+      maxScaleFactor: textScaleLimit,
       child: CustomScrollView(
         slivers: [
           SliverToBoxAdapter(
@@ -486,6 +489,7 @@ class _RequestsPreview extends StatelessWidget {
                   'طلبات الوصول',
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
+                    fontSize: 14,
                     color: Colors.white,
                     decoration: TextDecoration.none,
                   ),
@@ -554,6 +558,7 @@ class _UsersPreview extends StatelessWidget {
                   'المستخدمون',
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
+                    fontSize: 14,
                     color: Colors.white,
                     decoration: TextDecoration.none,
                   ),
@@ -623,6 +628,7 @@ class _CoursesPreview extends StatelessWidget {
                   'الكورسات',
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
+                    fontSize: 14,
                     color: Colors.white,
                     decoration: TextDecoration.none,
                   ),
@@ -699,87 +705,128 @@ class _CoursesPreview extends StatelessWidget {
                               c.track == '1794165775204000')
                         ? tr('aiAutomation')
                         : c.track;
-                    return ListTile(
-                      dense: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                      title: Text(
-                        c.title.getWithFallback(lang),
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                          color: Colors.white,
-                          decoration: TextDecoration.none,
-                        ),
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 6,
                       ),
-                      subtitle: Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            _CourseChip(label: trackLabel),
-                            _CourseChip(label: tr(c.level)),
-                            _CourseChip(label: priceLabel),
-                            _CourseChip(
-                              label: c.published
-                                  ? tr('published')
-                                  : tr('draft'),
-                              color: c.published
-                                  ? AppColors.success
-                                  : AppColors.warning,
-                            ),
-                          ],
-                        ),
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          IconButton(
-                            icon: Icon(
-                              c.published
-                                  ? Icons.visibility_rounded
-                                  : Icons.visibility_off_rounded,
-                              size: 18,
-                              color: c.published
-                                  ? AppColors.success
-                                  : AppColors.grayMedium,
-                            ),
-                            tooltip: c.published
-                                ? tr('published')
-                                : tr('draft'),
-                            onPressed: () => db.saveCourse(
-                              c.copyWith(published: !c.published),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  c.title.getWithFallback(lang),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13,
+                                    color: Colors.white,
+                                    decoration: TextDecoration.none,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: [
+                                    _CourseChip(label: trackLabel),
+                                    _CourseChip(label: tr(c.level)),
+                                    _CourseChip(label: priceLabel),
+                                    _CourseChip(
+                                      label: c.published
+                                          ? tr('published')
+                                          : tr('draft'),
+                                      color: c.published
+                                          ? AppColors.success
+                                          : AppColors.warning,
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ),
                           ),
-                          IconButton(
-                            icon: const Icon(
-                              Icons.playlist_play_rounded,
-                              size: 18,
-                            ),
-                            tooltip: 'إدارة الدروس',
-                            onPressed: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    LessonsManageScreen(user: user, course: c),
+                          const SizedBox(width: 4),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                constraints: const BoxConstraints.tightFor(
+                                  width: 34,
+                                  height: 34,
+                                ),
+                                padding: EdgeInsets.zero,
+                                visualDensity: VisualDensity.compact,
+                                icon: Icon(
+                                  c.published
+                                      ? Icons.visibility_rounded
+                                      : Icons.visibility_off_rounded,
+                                  size: 18,
+                                  color: c.published
+                                      ? AppColors.success
+                                      : AppColors.grayMedium,
+                                ),
+                                tooltip: c.published
+                                    ? tr('published')
+                                    : tr('draft'),
+                                onPressed: () => db.saveCourse(
+                                  c.copyWith(published: !c.published),
+                                ),
                               ),
-                            ),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.edit_rounded, size: 18),
-                            onPressed: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => CourseEditScreen(course: c),
+                              IconButton(
+                                constraints: const BoxConstraints.tightFor(
+                                  width: 34,
+                                  height: 34,
+                                ),
+                                padding: EdgeInsets.zero,
+                                visualDensity: VisualDensity.compact,
+                                icon: const Icon(
+                                  Icons.playlist_play_rounded,
+                                  size: 18,
+                                ),
+                                tooltip: 'إدارة الدروس',
+                                onPressed: () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => LessonsManageScreen(
+                                      user: user,
+                                      course: c,
+                                    ),
+                                  ),
+                                ),
                               ),
-                            ),
-                          ),
-                          IconButton(
-                            icon: const Icon(
-                              Icons.delete_rounded,
-                              size: 18,
-                              color: AppColors.danger,
-                            ),
-                            onPressed: () =>
-                                _confirmDeleteCourse(context, db, c),
+                              IconButton(
+                                constraints: const BoxConstraints.tightFor(
+                                  width: 34,
+                                  height: 34,
+                                ),
+                                padding: EdgeInsets.zero,
+                                visualDensity: VisualDensity.compact,
+                                icon: const Icon(Icons.edit_rounded, size: 18),
+                                onPressed: () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => CourseEditScreen(course: c),
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                constraints: const BoxConstraints.tightFor(
+                                  width: 34,
+                                  height: 34,
+                                ),
+                                padding: EdgeInsets.zero,
+                                visualDensity: VisualDensity.compact,
+                                icon: const Icon(
+                                  Icons.delete_rounded,
+                                  size: 18,
+                                  color: AppColors.danger,
+                                ),
+                                onPressed: () =>
+                                    _confirmDeleteCourse(context, db, c),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -859,6 +906,7 @@ class _TracksPreview extends StatelessWidget {
                   t('tracks'),
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
+                    fontSize: 14,
                     color: Colors.white,
                     decoration: TextDecoration.none,
                   ),
@@ -911,7 +959,7 @@ class _TracksPreview extends StatelessWidget {
                 );
               }
               return SizedBox(
-                height: 260,
+                height: 220,
                 child: ListView.separated(
                   padding: const EdgeInsets.all(10),
                   itemCount: tracks.length,
@@ -922,8 +970,8 @@ class _TracksPreview extends StatelessWidget {
                     final name = tr.name.getWithFallback(l10n.languageCode);
                     return Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
+                        horizontal: 10,
+                        vertical: 7,
                       ),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(10),
@@ -932,8 +980,8 @@ class _TracksPreview extends StatelessWidget {
                       child: Row(
                         children: [
                           Container(
-                            width: 36,
-                            height: 36,
+                            width: 32,
+                            height: 32,
                             decoration: BoxDecoration(
                               color: color.withValues(alpha: 0.14),
                               borderRadius: BorderRadius.circular(8),
@@ -953,6 +1001,7 @@ class _TracksPreview extends StatelessWidget {
                                   name.isNotEmpty ? name : tr.id,
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w700,
+                                    fontSize: 14,
                                     color: Colors.white,
                                     decoration: TextDecoration.none,
                                   ),
@@ -972,6 +1021,12 @@ class _TracksPreview extends StatelessWidget {
                             ),
                           ),
                           IconButton(
+                            constraints: const BoxConstraints.tightFor(
+                              width: 34,
+                              height: 34,
+                            ),
+                            padding: EdgeInsets.zero,
+                            visualDensity: VisualDensity.compact,
                             icon: const Icon(Icons.edit_rounded, size: 18),
                             tooltip: t('editTrack'),
                             onPressed: () => Navigator.of(context).push(
@@ -981,6 +1036,12 @@ class _TracksPreview extends StatelessWidget {
                             ),
                           ),
                           IconButton(
+                            constraints: const BoxConstraints.tightFor(
+                              width: 34,
+                              height: 34,
+                            ),
+                            padding: EdgeInsets.zero,
+                            visualDensity: VisualDensity.compact,
                             icon: const Icon(
                               Icons.delete_rounded,
                               size: 18,

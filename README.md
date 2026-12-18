@@ -1,17 +1,39 @@
-# tamer_academy
+# Tamer Academy
 
-A new Flutter project.
+منصة تعليمية للدورات والدروس والتمارين والواجبات، مبنية باستخدام Flutter وFirebase، مع استخدام Supabase لملفات التسليم.
 
-## Getting Started
+## تنزيل تطبيق Android
 
-This project is a starting point for a Flutter application.
+حمّل أحدث نسخة APK من صفحة الإصدارات:
 
-A few resources to get you started if this is your first Flutter project:
+[تنزيل APK مباشرة](https://github.com/Tamer7459/tamer-academy/releases/latest/download/app-release.apk)
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+أو افتح [صفحة جميع الإصدارات](https://github.com/Tamer7459/tamer-academy/releases).
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## بناء APK من المصدر
+
+يتطلب البناء تثبيت Flutter وAndroid SDK، وإعداد ملف Firebase Android في `android/app/google-services.json`.
+
+```powershell
+flutter pub get
+flutter build apk --release
+```
+
+بعد نجاح البناء ستجد الملف هنا:
+
+```text
+build/app/outputs/flutter-apk/app-release.apk
+```
+
+## تشغيل نسخة الويب
+
+```powershell
+flutter pub get
+flutter run -d chrome
+```
+
+## التقنيات
+
+- Flutter / Dart
+- Firebase Authentication وCloud Firestore
+- Supabase Storage وEdge Functions

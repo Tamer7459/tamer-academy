@@ -1,4 +1,5 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -13,6 +14,7 @@ import 'screens/test_viewer.dart';
 import 'services/auth_service.dart';
 import 'services/database_service.dart';
 import 'state/app_state.dart';
+import 'widgets/animus_background.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,29 +28,60 @@ Future<void> main() async {
     await Supabase.initialize(
       url: AppConstants.supabaseUrl,
       anonKey: AppConstants.supabaseAnonKey,
+      // Reuse Firebase Auth as Supabase's trusted third-party identity.
+      // The Supabase project must have the Firebase integration enabled.
+      accessToken: () async => FirebaseAuth.instance.currentUser?.getIdToken(),
     );
   } catch (e) {
     debugPrint('Supabase init failed (fallback to Firebase): $e');
   }
   // Keep failed widgets inside the Animus palette instead of Flutter's default
   // large grey error surface, which looks like a broken settings panel.
-  ErrorWidget.builder = (details) => Container(
-        color: const Color(0xFF17171A),
-        alignment: Alignment.center,
-        padding: const EdgeInsets.all(16),
-        child: const Text(
-          'تعذر تحميل هذا القسم',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: Color(0xFFA8A39A), fontSize: 13, decoration: TextDecoration.none),
+  ErrorWidget.builder = (details) {
+    // Keep the underlying exception in Android logcat and on-screen. The
+    // generic Arabic-only fallback concealed the cause of broken mobile pages.
+    debugPrint('Widget build failed: ${details.exceptionAsString()}');
+    if (details.stack != null) debugPrintStack(stackTrace: details.stack);
+    return Container(
+      color: const Color(0xFF17171A),
+      alignment: Alignment.center,
+      padding: const EdgeInsets.all(20),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'تعذر تحميل هذا القسم',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Color(0xFFA8A39A),
+                fontSize: 15,
+                decoration: TextDecoration.none,
+              ),
+            ),
+            const SizedBox(height: 10),
+            SelectableText(
+              details.exceptionAsString(),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Color(0xFFC9C3BA),
+                fontSize: 11,
+                decoration: TextDecoration.none,
+              ),
+            ),
+          ],
         ),
-      );
+      ),
+    );
+  };
   runApp(const TamerAcademyApp());
 }
 
 class TamerAcademyApp extends StatelessWidget {
   const TamerAcademyApp({super.key});
 
-  static final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+  static final GlobalKey<NavigatorState> navigatorKey =
+      GlobalKey<NavigatorState>();
 
   @override
   Widget build(BuildContext context) {
@@ -71,21 +104,25 @@ class TamerAcademyApp extends StatelessWidget {
             scrollBehavior: AppTheme.scrollBehavior,
             onGenerateRoute: (settings) {
               if (settings.name == '/test') {
-                return MaterialPageRoute(builder: (_) => const TestViewerScreen());
+                return MaterialPageRoute(
+                  builder: (_) => const TestViewerScreen(),
+                );
               }
               return null;
             },
-            builder: (context, child) => ScrollConfiguration(
-              behavior: AppTheme.scrollBehavior,
-              child: MediaQuery.withClampedTextScaling(
-                maxScaleFactor: 1.3,
-                // Kill Flutter-web yellow underlines + avoid a global grey scrollbar track.
-                child: DefaultTextStyle.merge(
-                  style: const TextStyle(
-                    decoration: TextDecoration.none,
-                    decorationColor: Colors.transparent,
+            builder: (context, child) => AnimusBackground(
+              child: ScrollConfiguration(
+                behavior: AppTheme.scrollBehavior,
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.3,
+                  // Kill Flutter-web yellow underlines + avoid a global grey scrollbar track.
+                  child: DefaultTextStyle.merge(
+                    style: const TextStyle(
+                      decoration: TextDecoration.none,
+                      decorationColor: Colors.transparent,
+                    ),
+                    child: child ?? const SizedBox.shrink(),
                   ),
-                  child: child ?? const SizedBox.shrink(),
                 ),
               ),
             ),

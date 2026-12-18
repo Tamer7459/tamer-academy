@@ -50,7 +50,10 @@ class _LoginScreenState extends State<LoginScreen> {
       if (result != null && mounted) Navigator.of(context).pop();
     } catch (e) {
       if (mounted) {
-        final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations)!;
+        final l10n = Localizations.of<AppLocalizations>(
+          context,
+          AppLocalizations,
+        )!;
         _showError(authErrorMessage(e, l10n.t));
       }
     } finally {
@@ -72,7 +75,6 @@ class _LoginScreenState extends State<LoginScreen> {
     final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: theme.colorScheme.surface,
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -99,12 +101,20 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ],
                   ),
-                  child: const Icon(Icons.school_rounded, size: 40, color: Colors.white),
+                  child: const Icon(
+                    Icons.school_rounded,
+                    size: 40,
+                    color: Colors.white,
+                  ),
                 ),
                 const SizedBox(height: 24),
                 Text(
                   t('welcomeBack'),
-                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: isDark ? Colors.white : AppColors.navyText),
+                  style: TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w900,
+                    color: isDark ? Colors.white : AppColors.navyText,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -139,7 +149,9 @@ class _LoginScreenState extends State<LoginScreen> {
                             labelText: t('email'),
                             prefixIcon: const Icon(Icons.email_rounded),
                           ),
-                          validator: (v) => (v == null || !v.contains('@')) ? t('invalidEmail') : null,
+                          validator: (v) => (v == null || !v.contains('@'))
+                              ? t('invalidEmail')
+                              : null,
                         ),
                         const SizedBox(height: 16),
                         TextFormField(
@@ -149,11 +161,17 @@ class _LoginScreenState extends State<LoginScreen> {
                             labelText: t('password'),
                             prefixIcon: const Icon(Icons.lock_rounded),
                             suffixIcon: IconButton(
-                              icon: Icon(_obscure ? Icons.visibility_off : Icons.visibility),
-                              onPressed: () => setState(() => _obscure = !_obscure),
+                              icon: Icon(
+                                _obscure
+                                    ? Icons.visibility_off
+                                    : Icons.visibility,
+                              ),
+                              onPressed: () =>
+                                  setState(() => _obscure = !_obscure),
                             ),
                           ),
-                          validator: (v) => (v == null || v.isEmpty) ? t('password') : null,
+                          validator: (v) =>
+                              (v == null || v.isEmpty) ? t('password') : null,
                           onFieldSubmitted: (_) => _submit(),
                         ),
                         Align(
@@ -169,7 +187,10 @@ class _LoginScreenState extends State<LoginScreen> {
                           width: double.infinity,
                           child: OutlinedButton.icon(
                             onPressed: _loading ? null : _loginWithGoogle,
-                            icon: const Icon(Icons.g_mobiledata_rounded, size: 28),
+                            icon: const Icon(
+                              Icons.g_mobiledata_rounded,
+                              size: 28,
+                            ),
                             label: Text('${t('login')} Google'),
                           ),
                         ),
@@ -181,8 +202,11 @@ class _LoginScreenState extends State<LoginScreen> {
                             onPressed: _loading ? null : _submit,
                             child: _loading
                                 ? const SizedBox(
-                                    width: 22, height: 22,
-                                    child: CircularProgressIndicator(strokeWidth: 2.5),
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.5,
+                                    ),
                                   )
                                 : Text(t('login')),
                           ),
@@ -191,11 +215,17 @@ class _LoginScreenState extends State<LoginScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Text(t('noAccount'), style: TextStyle(color: AppColors.grayMedium)),
+                            Text(
+                              t('noAccount'),
+                              style: TextStyle(color: AppColors.grayMedium),
+                            ),
                             TextButton(
-                              onPressed: () => Navigator.of(context).pushReplacement(
-                                MaterialPageRoute(builder: (_) => const RegisterScreen()),
-                              ),
+                              onPressed: () =>
+                                  Navigator.of(context).pushReplacement(
+                                    MaterialPageRoute(
+                                      builder: (_) => const RegisterScreen(),
+                                    ),
+                                  ),
                               child: Text(t('register')),
                             ),
                           ],
@@ -219,10 +249,26 @@ class _LoginScreenState extends State<LoginScreen> {
           }
         },
         destinations: [
-          NavigationDestination(icon: const Icon(Icons.public_outlined), selectedIcon: const Icon(Icons.public_rounded), label: t('site')),
-          NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home_rounded), label: t('home')),
-          NavigationDestination(icon: const Icon(Icons.collections_bookmark_outlined), selectedIcon: const Icon(Icons.collections_bookmark_rounded), label: t('myCourses')),
-          NavigationDestination(icon: const Icon(Icons.person_outline), selectedIcon: const Icon(Icons.person_rounded), label: t('profile')),
+          NavigationDestination(
+            icon: const Icon(Icons.public_outlined),
+            selectedIcon: const Icon(Icons.public_rounded),
+            label: t('site'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.home_outlined),
+            selectedIcon: const Icon(Icons.home_rounded),
+            label: t('home'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.collections_bookmark_outlined),
+            selectedIcon: const Icon(Icons.collections_bookmark_rounded),
+            label: t('myCourses'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.person_outline),
+            selectedIcon: const Icon(Icons.person_rounded),
+            label: t('profile'),
+          ),
         ],
       ),
     );
@@ -240,11 +286,16 @@ class _LoginScreenState extends State<LoginScreen> {
           decoration: InputDecoration(labelText: t('email')),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text(t('cancel'))),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(t('cancel')),
+          ),
           FilledButton(
             onPressed: () async {
               try {
-                await context.read<AuthService>().resetPassword(controller.text);
+                await context.read<AuthService>().resetPassword(
+                  controller.text,
+                );
                 if (dialogContext.mounted) Navigator.of(dialogContext).pop();
                 _showError(t('emailSent'));
               } catch (_) {

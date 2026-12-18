@@ -79,7 +79,9 @@ class AppTheme {
 
   static Color track(BuildContext context, String track) {
     if (track == 'web' || track == '1787326651194000') return accent(context);
-    if (track == 'ai_automation' || track == 'ai' || track == '1794165775204000') {
+    if (track == 'ai_automation' ||
+        track == 'ai' ||
+        track == '1794165775204000') {
       return const Color(0xFF8B5CF6);
     }
     return DColorsDark.brand; // fallback to crimson
@@ -90,25 +92,45 @@ class AppTheme {
   static ThemeData _build(Brightness brightness, bool isDark) {
     // Local color variables (avoid dynamic access in minified JS)
     final Color brand = isDark ? DColorsDark.brand : DColorsLight.brand;
-    final Color brandLight = isDark ? DColorsDark.brandLight : DColorsLight.brandLight;
-    final Color brandText = isDark ? DColorsDark.brandText : DColorsLight.brandText;
+    final Color brandLight = isDark
+        ? DColorsDark.brandLight
+        : DColorsLight.brandLight;
+    final Color brandText = isDark
+        ? DColorsDark.brandText
+        : DColorsLight.brandText;
     final Color gold = isDark ? DColorsDark.gold : DColorsLight.gold;
     final Color eagle = isDark ? DColorsDark.eagle : DColorsLight.eagle;
-    final Color terracotta = isDark ? DColorsDark.terracotta : DColorsLight.terracotta;
+    final Color terracotta = isDark
+        ? DColorsDark.terracotta
+        : DColorsLight.terracotta;
     final Color ochre = isDark ? DColorsDark.ochre : DColorsLight.ochre;
     final Color success = isDark ? DColorsDark.success : DColorsLight.success;
     final Color warning = isDark ? DColorsDark.warning : DColorsLight.warning;
     final Color danger = isDark ? DColorsDark.danger : DColorsLight.danger;
     final Color info = isDark ? DColorsDark.info : DColorsLight.info;
     final Color surface = isDark ? DColorsDark.surface : DColorsLight.surface;
-    final Color surfaceElevated = isDark ? DColorsDark.surfaceElevated : DColorsLight.surfaceElevated;
-    final Color onSurface = isDark ? DColorsDark.onSurface : DColorsLight.onSurface;
-    final Color onSurfaceDim = isDark ? DColorsDark.onSurfaceDim : DColorsLight.onSurfaceDim;
-    final Color onSurfaceMuted = isDark ? DColorsDark.onSurfaceMuted : DColorsLight.onSurfaceMuted;
+    final Color surfaceElevated = isDark
+        ? DColorsDark.surfaceElevated
+        : DColorsLight.surfaceElevated;
+    final Color onSurface = isDark
+        ? DColorsDark.onSurface
+        : DColorsLight.onSurface;
+    final Color onSurfaceDim = isDark
+        ? DColorsDark.onSurfaceDim
+        : DColorsLight.onSurfaceDim;
+    final Color onSurfaceMuted = isDark
+        ? DColorsDark.onSurfaceMuted
+        : DColorsLight.onSurfaceMuted;
     final Color border = isDark ? DColorsDark.border : DColorsLight.border;
-    final Color borderSoft = isDark ? DColorsDark.borderSoft : DColorsLight.borderSoft;
-    final Color background = isDark ? DColorsDark.background : DColorsLight.background;
-    final Color backgroundSecondary = isDark ? DColorsDark.backgroundSecondary : DColorsLight.backgroundSecondary;
+    final Color borderSoft = isDark
+        ? DColorsDark.borderSoft
+        : DColorsLight.borderSoft;
+    final Color background = isDark
+        ? DColorsDark.background
+        : DColorsLight.background;
+    final Color backgroundSecondary = isDark
+        ? DColorsDark.backgroundSecondary
+        : DColorsLight.backgroundSecondary;
 
     final scheme = ColorScheme.fromSeed(
       seedColor: brand,
@@ -135,7 +157,7 @@ class AppTheme {
     final base = ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      scaffoldBackgroundColor: background,
+      scaffoldBackgroundColor: Colors.transparent,
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
           TargetPlatform.android: ZoomPageTransitionsBuilder(),
@@ -148,14 +170,15 @@ class AppTheme {
     );
 
     // Typography: El Messiri (headings) + IBM Plex Sans Arabic (body) + JetBrains Mono (code)
-    final textTheme = GoogleFonts.ibmPlexSansArabicTextTheme(
-      GoogleFonts.elMessiriTextTheme(base.textTheme),
-    ).apply(
-      bodyColor: onSurface,
-      displayColor: onSurface,
-      decoration: TextDecoration.none,
-      decorationColor: Colors.transparent,
-    );
+    final textTheme =
+        GoogleFonts.ibmPlexSansArabicTextTheme(
+          GoogleFonts.elMessiriTextTheme(base.textTheme),
+        ).apply(
+          bodyColor: onSurface,
+          displayColor: onSurface,
+          decoration: TextDecoration.none,
+          decorationColor: Colors.transparent,
+        );
 
     return base.copyWith(
       textTheme: textTheme,
@@ -181,7 +204,11 @@ class AppTheme {
       chipTheme: base.chipTheme.copyWith(
         shape: RoundedRectangleBorder(borderRadius: DTokens.borderRadiusSm),
         side: BorderSide(color: borderSoft),
-        labelStyle: TextStyle(color: onSurface, fontSize: 13, decoration: TextDecoration.none),
+        labelStyle: TextStyle(
+          color: onSurface,
+          fontSize: 13,
+          decoration: TextDecoration.none,
+        ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -206,19 +233,28 @@ class AppTheme {
           borderRadius: DTokens.borderRadiusSm,
           borderSide: BorderSide(color: danger),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: brand,
-          foregroundColor: isDark ? DColorsDark.background : DColorsLight.background,
+          foregroundColor: isDark
+              ? DColorsDark.background
+              : DColorsLight.background,
           disabledBackgroundColor: borderSoft,
           disabledForegroundColor: onSurfaceMuted,
           elevation: 0,
           shadowColor: Colors.transparent,
           shape: RoundedRectangleBorder(borderRadius: DTokens.borderRadiusSm),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, decoration: TextDecoration.none),
+          textStyle: const TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 14,
+            decoration: TextDecoration.none,
+          ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -227,7 +263,11 @@ class AppTheme {
           side: BorderSide(color: brand.withValues(alpha: 0.5)),
           shape: RoundedRectangleBorder(borderRadius: DTokens.borderRadiusSm),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, decoration: TextDecoration.none),
+          textStyle: const TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 14,
+            decoration: TextDecoration.none,
+          ),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -263,7 +303,10 @@ class AppTheme {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: onSurface,
-        contentTextStyle: TextStyle(color: background, fontWeight: FontWeight.w600),
+        contentTextStyle: TextStyle(
+          color: background,
+          fontWeight: FontWeight.w600,
+        ),
         actionTextColor: brand,
         shape: RoundedRectangleBorder(borderRadius: DTokens.borderRadiusSm),
       ),
@@ -310,7 +353,8 @@ class AppTheme {
         thickness: const WidgetStatePropertyAll(6),
         radius: const Radius.circular(4),
         thumbColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.hovered)) return brand.withValues(alpha: 0.7);
+          if (states.contains(WidgetState.hovered))
+            return brand.withValues(alpha: 0.7);
           return brand.withValues(alpha: 0.35);
         }),
         trackColor: const WidgetStatePropertyAll(Colors.transparent),
@@ -321,11 +365,7 @@ class AppTheme {
         color: brand,
         linearTrackColor: borderSoft,
       ),
-      dividerTheme: DividerThemeData(
-        color: border,
-        thickness: 1,
-        space: 0,
-      ),
+      dividerTheme: DividerThemeData(color: border, thickness: 1, space: 0),
       listTileTheme: ListTileThemeData(iconColor: onSurfaceMuted),
       expansionTileTheme: ExpansionTileThemeData(
         iconColor: onSurfaceMuted,
@@ -343,7 +383,9 @@ class AppTheme {
         menuStyle: MenuStyle(
           backgroundColor: WidgetStatePropertyAll(surfaceElevated),
           surfaceTintColor: WidgetStatePropertyAll(Colors.transparent),
-          shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: DTokens.borderRadiusSm)),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: DTokens.borderRadiusSm),
+          ),
         ),
       ),
     );
@@ -354,15 +396,19 @@ class _AppScrollBehavior extends MaterialScrollBehavior {
   const _AppScrollBehavior();
   @override
   Set<PointerDeviceKind> get dragDevices => {
-        PointerDeviceKind.touch,
-        PointerDeviceKind.mouse,
-        PointerDeviceKind.trackpad,
-        PointerDeviceKind.stylus,
-        PointerDeviceKind.unknown,
-      };
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.stylus,
+    PointerDeviceKind.unknown,
+  };
 
   @override
-  Widget buildScrollbar(BuildContext context, Widget child, ScrollableDetails details) {
+  Widget buildScrollbar(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) {
     // No grey track strip — only a thin thumb on hover/scroll.
     return Scrollbar(
       controller: details.controller,

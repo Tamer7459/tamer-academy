@@ -15,11 +15,18 @@ service firebase.storage {
             || firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin');
       allow write: if request.auth != null
         && request.auth.uid == uid
-        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.size <= 50 * 1024 * 1024
         && request.resource.contentType in [
           'image/png', 'image/jpeg', 'image/webp',
           'application/pdf', 'text/plain',
-          'text/x-python', 'text/x-dart', 'application/javascript'
+          'text/x-python', 'text/x-dart', 'application/javascript',
+          // كود البرمجة الأمامي — HTML / CSS / JS / JSX
+          'text/html',
+          'text/css',
+          'text/javascript',
+          'text/jsx',
+          'application/javascript',
+          'application/jsx',
         ];
       allow delete: if request.auth != null
         && (request.auth.uid == uid

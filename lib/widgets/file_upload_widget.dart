@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -31,6 +34,7 @@ class _FileUploadWidgetState extends State<FileUploadWidget> {
   final List<FileAttachment> _attachments = [];
   final Map<String, Uint8List> _imagePreviews = {};
   bool _uploading = false;
+  bool _draggingFiles = false;
   double _progress = 0;
   String? _error;
 
@@ -47,9 +51,9 @@ class _FileUploadWidgetState extends State<FileUploadWidget> {
       return;
     }
 
-    FilePickerResult? result;
+    List<PlatformFile> selectedFiles;
     try {
-      result = await FilePicker.platform.pickFiles(
+      selectedFiles = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: [
           'png',
@@ -60,18 +64,39 @@ class _FileUploadWidgetState extends State<FileUploadWidget> {
           'py',
           'dart',
           'js',
+          'jsx',
+          'html',
+          'css',
+          'json',
           'txt',
         ],
-        allowMultiple: true,
-        withData: true,
       );
     } catch (e) {
       _showError('تعذر فتح اختيار الملفات: $e');
       return;
     }
 
-    if (!mounted || result == null || result.files.isEmpty) return;
+    if (!mounted || selectedFiles.isEmpty) return;
+    await _processIncomingFiles(
+      selectedFiles
+          .map(
+            (file) => _IncomingUploadFile(
+              name: file.name,
+              getLength: () async =>
+                  file.lengthSync() ?? await file.length() ?? 0,
+              readBytes: file.readAsBytes,
+            ),
+          )
+          .toList(),
+    );
+  }
 
+  Future<void> _processIncomingFiles(List<_IncomingUploadFile> files) async {
+    if (_uploading || files.isEmpty) return;
+    if (_attachments.length >= FileAttachment.maxFilesPerSubmission) {
+      _showError('الحد الأقصى ${FileAttachment.maxFilesPerSubmission} ملفات');
+      return;
+    }
     setState(() {
       _uploading = true;
       _progress = 0;
@@ -82,27 +107,37 @@ class _FileUploadWidgetState extends State<FileUploadWidget> {
     try {
       final availableSlots =
           FileAttachment.maxFilesPerSubmission - _attachments.length;
-      if (result.files.length > availableSlots) {
+      if (files.length > availableSlots) {
         _showError('يمكنك إضافة $availableSlots ملفات أخرى كحد أقصى');
       }
 
-      for (final file in result.files.take(availableSlots)) {
-        if (file.size > FileAttachment.maxFileSizeBytes) {
+      for (final file in files.take(availableSlots)) {
+        final fileSize = await file.getLength();
+        if (fileSize > FileAttachment.maxFileSizeBytes) {
           _showError('حجم ${file.name} أكبر من 10MB');
           continue;
         }
-        if (file.bytes == null) {
+        final bytes = await file.readBytes();
+        if (bytes.isEmpty && fileSize > 0) {
           _showError('تعذرت قراءة الملف: ${file.name}');
           continue;
         }
+        if (bytes.length > FileAttachment.maxFileSizeBytes) {
+          _showError('حجم ${file.name} أكبر من 10MB');
+          continue;
+        }
 
-        final mimeType = _mimeTypeFor(file.extension ?? '');
+        final extensionStart = file.name.lastIndexOf('.');
+        final extension = extensionStart < 0
+            ? ''
+            : file.name.substring(extensionStart + 1);
+        final mimeType = _mimeTypeFor(extension);
         if (!FileAttachment.allowedMimeTypes.contains(mimeType)) {
           _showError('نوع ملف غير مسموح: ${file.name}');
           continue;
         }
 
-        await _uploadSingle(file, mimeType);
+        await _uploadSingle(file.name, bytes, mimeType);
       }
     } finally {
       if (mounted) {
@@ -115,15 +150,19 @@ class _FileUploadWidgetState extends State<FileUploadWidget> {
     }
   }
 
-  Future<void> _uploadSingle(PlatformFile file, String mimeType) async {
+  Future<void> _uploadSingle(
+    String fileName,
+    Uint8List bytes,
+    String mimeType,
+  ) async {
     if (!mounted) return;
     setState(() => _progress = 0);
 
     try {
       final attachment = await _service.uploadFile(
         assignmentId: widget.assignmentId,
-        bytes: file.bytes!,
-        originalName: file.name,
+        bytes: bytes,
+        originalName: fileName,
         mimeType: mimeType,
         onProgress: (progress) {
           if (mounted) setState(() => _progress = progress);
@@ -133,13 +172,13 @@ class _FileUploadWidgetState extends State<FileUploadWidget> {
       setState(() {
         _attachments.add(attachment);
         if (mimeType.startsWith('image/')) {
-          _imagePreviews[attachment.id] = file.bytes!;
+          _imagePreviews[attachment.id] = bytes;
         }
         _progress = 1.0;
       });
       widget.onAttachmentsChanged(List.unmodifiable(_attachments));
     } catch (e) {
-      debugPrint('File upload failed for ${file.name}: $e');
+      debugPrint('File upload failed for $fileName: $e');
       if (e.toString().contains('TimeoutException')) {
         _showError('انتهت مهلة الرفع. تحقق من اتصال الإنترنت ثم أعد المحاولة.');
       } else if (e is StorageException &&
@@ -149,7 +188,7 @@ class _FileUploadWidgetState extends State<FileUploadWidget> {
           'تعذر الاتصال بخدمة التخزين. تحقق من الإنترنت ثم أعد المحاولة.',
         );
       } else {
-        _showError('فشل رفع ${file.name}: $e');
+        _showError('فشل رفع $fileName: $e');
       }
     }
   }
@@ -190,6 +229,14 @@ class _FileUploadWidgetState extends State<FileUploadWidget> {
         return 'text/x-dart';
       case 'js':
         return 'application/javascript';
+      case 'jsx':
+        return 'text/jsx';
+      case 'html':
+        return 'text/html';
+      case 'css':
+        return 'text/css';
+      case 'json':
+        return 'application/json';
       case 'txt':
       default:
         return 'text/plain';
@@ -211,57 +258,91 @@ class _FileUploadWidgetState extends State<FileUploadWidget> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        GestureDetector(
-          onTap: _uploading ? null : _pickFiles,
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(DTokens.spaceLg),
-            decoration: BoxDecoration(
-              color: surface,
-              borderRadius: DTokens.borderRadiusSm,
-              border: Border.all(
-                color: const Color(0xFFC1232C).withValues(alpha: 0.4),
-                width: 1.5,
+        DropTarget(
+          onDragEntered: (_) {
+            if (mounted && !_uploading) {
+              setState(() => _draggingFiles = true);
+            }
+          },
+          onDragExited: (_) {
+            if (mounted && _draggingFiles) {
+              setState(() => _draggingFiles = false);
+            }
+          },
+          onDragDone: (details) {
+            if (mounted) setState(() => _draggingFiles = false);
+            _processIncomingFiles(
+              details.files
+                  .map(
+                    (file) => _IncomingUploadFile(
+                      name: file.name,
+                      getLength: file.length,
+                      readBytes: file.readAsBytes,
+                    ),
+                  )
+                  .toList(),
+            );
+          },
+          child: GestureDetector(
+            onTap: _uploading ? null : _pickFiles,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(DTokens.spaceLg),
+              decoration: BoxDecoration(
+                color: _draggingFiles
+                    ? const Color(0xFFC1232C).withValues(alpha: 0.12)
+                    : surface,
+                borderRadius: DTokens.borderRadiusSm,
+                border: Border.all(
+                  color: const Color(
+                    0xFFC1232C,
+                  ).withValues(alpha: _draggingFiles ? 0.9 : 0.4),
+                  width: _draggingFiles ? 2.5 : 1.5,
+                ),
               ),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.cloud_upload_rounded,
-                  size: 40,
-                  color: const Color(0xFFC1232C),
-                ),
-                const SizedBox(height: DTokens.spaceSm),
-                Text(
-                  'انقر لاختيار صور أو ملفات متعددة',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: onSurface,
-                  ),
-                ),
-                const SizedBox(height: DTokens.spaceXs),
-                Text(
-                  'يمكنك اختيار عدة صور دفعة واحدة — PNG, JPG, WEBP, PDF, .py, .dart, .js, .txt — حد أقصى ${FileAttachment.maxFilesPerSubmission} ملفات، 10MB لكل ملف',
-                  style: TextStyle(fontSize: 11, color: muted),
-                  textAlign: TextAlign.center,
-                ),
-                if (_uploading) ...[
-                  const SizedBox(height: DTokens.spaceMd),
-                  LinearProgressIndicator(
-                    value: _progress,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    _draggingFiles
+                        ? Icons.file_download_done_rounded
+                        : Icons.cloud_upload_rounded,
+                    size: 40,
                     color: const Color(0xFFC1232C),
-                    backgroundColor: const Color(
-                      0xFFC1232C,
-                    ).withValues(alpha: 0.2),
+                  ),
+                  const SizedBox(height: DTokens.spaceMd),
+                  Text(
+                    _draggingFiles
+                        ? 'أفلت الملفات هنا لإرفاقها'
+                        : 'اسحب الملفات هنا أو انقر لاختيارها',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: onSurface,
+                    ),
                   ),
                   const SizedBox(height: DTokens.spaceXs),
                   Text(
-                    'جارٍ الرفع ${(_progress * 100).round()}٪',
+                    'صور، PDF، TXT، HTML، CSS، JS، JSON (n8n) — حتى ${FileAttachment.maxFilesPerSubmission} ملفات، ${(FileAttachment.maxFileSizeBytes / (1024 * 1024)).toInt()}MB لكل ملف',
                     style: TextStyle(fontSize: 11, color: muted),
+                    textAlign: TextAlign.center,
                   ),
+                  if (_uploading) ...[
+                    const SizedBox(height: DTokens.spaceMd),
+                    LinearProgressIndicator(
+                      value: _progress,
+                      color: const Color(0xFFC1232C),
+                      backgroundColor: const Color(
+                        0xFFC1232C,
+                      ).withValues(alpha: 0.2),
+                    ),
+                    const SizedBox(height: DTokens.spaceXs),
+                    Text(
+                      'جارٍ الرفع ${(_progress * 100).round()}٪',
+                      style: TextStyle(fontSize: 11, color: muted),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),
@@ -296,6 +377,18 @@ class _FileUploadWidgetState extends State<FileUploadWidget> {
       ],
     );
   }
+}
+
+class _IncomingUploadFile {
+  final String name;
+  final Future<int> Function() getLength;
+  final Future<Uint8List> Function() readBytes;
+
+  const _IncomingUploadFile({
+    required this.name,
+    required this.getLength,
+    required this.readBytes,
+  });
 }
 
 class _AttachmentTile extends StatelessWidget {
@@ -407,14 +500,157 @@ class _AttachmentTile extends StatelessWidget {
 
 class UploadedFileLinks extends StatelessWidget {
   final List<FileAttachment> attachments;
+  final String ownerName;
+  final String ownerEmail;
 
-  const UploadedFileLinks({super.key, required this.attachments});
+  const UploadedFileLinks({
+    super.key,
+    required this.attachments,
+    this.ownerName = '',
+    this.ownerEmail = '',
+  });
 
   Future<void> _open(BuildContext context, FileAttachment attachment) async {
     try {
-      final downloadUrl = await FileUploadService().getDownloadUrl(
-        attachment.storagePath,
-      );
+      final service = FileUploadService();
+      final downloadUrl = await service.getDownloadUrl(attachment.storagePath);
+      final isImage = _looksLikeImage(attachment);
+      final isText =
+          attachment.mimeType.startsWith('text/') ||
+          attachment.mimeType == 'application/javascript' ||
+          attachment.mimeType == 'application/jsx' ||
+          attachment.mimeType == 'application/json';
+      final previewLimit = isImage ? 12 * 1024 * 1024 : 2 * 1024 * 1024;
+
+      if ((isImage || isText) && attachment.sizeBytes <= previewLimit) {
+        final bytes = await service.downloadFile(
+          attachment.storagePath,
+          signedUrl: downloadUrl,
+        );
+        if (!context.mounted) return;
+        final source = isText ? utf8.decode(bytes, allowMalformed: true) : null;
+        final size = MediaQuery.sizeOf(context);
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) {
+            var rotationTurns = 0;
+            return StatefulBuilder(
+              builder: (dialogContext, setDialogState) => AlertDialog(
+                title: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (ownerName.isNotEmpty)
+                      Text(
+                        ownerName,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    if (ownerEmail.isNotEmpty)
+                      Text(
+                        ownerEmail,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Theme.of(
+                            dialogContext,
+                          ).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    const SizedBox(height: 6),
+                    Text(
+                      attachment.originalName,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                  ],
+                ),
+                content: SizedBox(
+                  width: (size.width - 48).clamp(280.0, 760.0).toDouble(),
+                  height: (size.height - 180).clamp(220.0, 560.0).toDouble(),
+                  child: isImage
+                      ? Column(
+                          children: [
+                            Expanded(
+                              child: InteractiveViewer(
+                                child: RotatedBox(
+                                  quarterTurns: rotationTurns,
+                                  child: Image.memory(
+                                    bytes,
+                                    fit: BoxFit.contain,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                TextButton.icon(
+                                  onPressed: () => setDialogState(
+                                    () =>
+                                        rotationTurns = (rotationTurns + 3) % 4,
+                                  ),
+                                  icon: const Icon(Icons.rotate_left_rounded),
+                                  label: const Text('تدوير لليسار'),
+                                ),
+                                const SizedBox(width: 12),
+                                TextButton.icon(
+                                  onPressed: () => setDialogState(
+                                    () =>
+                                        rotationTurns = (rotationTurns + 1) % 4,
+                                  ),
+                                  icon: const Icon(Icons.rotate_right_rounded),
+                                  label: const Text('تدوير لليمين'),
+                                ),
+                              ],
+                            ),
+                          ],
+                        )
+                      : SingleChildScrollView(
+                          child: Directionality(
+                            textDirection: TextDirection.ltr,
+                            child: SelectableText(
+                              source ?? '',
+                              textAlign: TextAlign.left,
+                              style: const TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 12,
+                                height: 1.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                ),
+                actions: [
+                  if (isText)
+                    TextButton.icon(
+                      onPressed: () async {
+                        await Clipboard.setData(
+                          ClipboardData(text: source ?? ''),
+                        );
+                        if (dialogContext.mounted) {
+                          ScaffoldMessenger.of(dialogContext).showSnackBar(
+                            const SnackBar(content: Text('تم نسخ محتوى الملف')),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.copy_rounded, size: 16),
+                      label: const Text('نسخ المحتوى'),
+                    ),
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const Text('إغلاق'),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+        return;
+      }
+
       final opened = await launchUrl(
         Uri.parse(downloadUrl),
         mode: LaunchMode.platformDefault,
@@ -431,6 +667,32 @@ class UploadedFileLinks extends StatelessWidget {
         ).showSnackBar(SnackBar(content: Text('تعذر تحميل الملف: $error')));
       }
     }
+  }
+
+  bool _looksLikeImage(FileAttachment attachment) {
+    final mimeType = attachment.mimeType.toLowerCase().trim();
+    if (mimeType.startsWith('image/') ||
+        const {
+          'jpg',
+          'jpeg',
+          'png',
+          'webp',
+          'gif',
+          'bmp',
+          'avif',
+          'heic',
+        }.contains(mimeType)) {
+      return true;
+    }
+
+    // Older submissions sometimes stored a generated name such as
+    // "jpg.179658..._1" instead of keeping the extension at the end.
+    final imageExtension = RegExp(
+      r'(?:^|[._-])(png|jpe?g|webp|gif|bmp|avif|heic)(?=$|[._-])',
+      caseSensitive: false,
+    );
+    return imageExtension.hasMatch(attachment.originalName) ||
+        imageExtension.hasMatch(attachment.storagePath);
   }
 
   Future<void> _copyAllLinks(BuildContext context) async {
@@ -464,7 +726,7 @@ class UploadedFileLinks extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'الملفات المرفقة',
+          ownerName.isEmpty ? 'الملفات المرفقة' : 'مرفقات $ownerName',
           style: TextStyle(
             fontWeight: FontWeight.w700,
             color: Theme.of(context).colorScheme.onSurface,

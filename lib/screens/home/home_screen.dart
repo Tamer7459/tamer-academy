@@ -30,7 +30,9 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    _searchCtrl.addListener(() => setState(() => _searchQuery = _searchCtrl.text));
+    _searchCtrl.addListener(
+      () => setState(() => _searchQuery = _searchCtrl.text),
+    );
   }
 
   @override
@@ -46,30 +48,38 @@ class _HomeScreenState extends State<HomeScreen> {
     final db = context.watch<DatabaseService>();
 
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
       body: SafeArea(
         child: CustomScrollView(
           slivers: [
             // ═══ Hero Slider — يظهر فقط في الرئيسية، لا في دوراتي ═══
             if (!widget.myCoursesOnly)
-              SliverToBoxAdapter(
-                child: HeroSlider(userName: widget.user.name),
-              ),
+              SliverToBoxAdapter(child: HeroSlider(userName: widget.user.name)),
 
             // ═══ Search ═══
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5),
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.outlineVariant.withValues(alpha: 0.5),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                    border: Border.all(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.search_rounded, color: AppColors.grayLight, size: 22),
+                      Icon(
+                        Icons.search_rounded,
+                        color: AppColors.grayLight,
+                        size: 22,
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: TextField(
@@ -79,7 +89,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             border: InputBorder.none,
                             enabledBorder: InputBorder.none,
                             focusedBorder: InputBorder.none,
-                            contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 12,
+                            ),
                             hintStyle: TextStyle(color: AppColors.grayLight),
                           ),
                           style: const TextStyle(fontSize: 15),
@@ -106,45 +118,120 @@ class _HomeScreenState extends State<HomeScreen> {
                   stream: db.publishedCoursesStream(),
                   builder: (context, courseSnap) {
                     final publishedCount = courseSnap.data?.length ?? 0;
-                    final myCoursesCount = widget.user.isAdmin ? publishedCount : widget.user.accessCourses.length;
+                    final myCoursesCount = widget.user.isAdmin
+                        ? publishedCount
+                        : widget.user.accessCourses.length;
                     return StreamBuilder<Map<String, dynamic>>(
                       stream: db.progressStream(widget.user.uid),
                       builder: (context, snap) {
                         final data = snap.data ?? {};
-                        final courses = Map<String, dynamic>.from(data['courses'] as Map? ?? {});
+                        final courses = Map<String, dynamic>.from(
+                          data['courses'] as Map? ?? {},
+                        );
                         var totalCompleted = 0;
                         var totalAnswered = 0;
                         courses.forEach((_, v) {
                           final m = Map<String, dynamic>.from(v as Map? ?? {});
-                          totalCompleted += ((m['completed'] as List?)?.length ?? 0);
-                          totalAnswered += ((m['answered'] as List?)?.length ?? 0);
+                          totalCompleted +=
+                              ((m['completed'] as List?)?.length ?? 0);
+                          totalAnswered +=
+                              ((m['answered'] as List?)?.length ?? 0);
                         });
                         // Responsive: on very small screens, stack vertically
-                        final isNarrow = MediaQuery.of(context).size.width < 360;
+                        final isNarrow =
+                            MediaQuery.of(context).size.width < 360;
                         if (widget.myCoursesOnly) {
                           // دوراتي: show my courses count instead of مكتمل
                           final row = Row(
                             children: [
-                              Expanded(child: FadeSlideIn(delay: const Duration(milliseconds: 100), child: TiltGlowCard(borderRadius: BorderRadius.circular(16), glowColor: AppColors.tealPrimary, child: _StatCard(value: '$myCoursesCount', label: t('myCourses'), color: AppColors.tealPrimary, icon: Icons.menu_book_rounded)))),
+                              Expanded(
+                                child: FadeSlideIn(
+                                  delay: const Duration(milliseconds: 100),
+                                  child: TiltGlowCard(
+                                    borderRadius: BorderRadius.circular(16),
+                                    glowColor: AppColors.tealPrimary,
+                                    child: _StatCard(
+                                      value: '$myCoursesCount',
+                                      label: t('myCourses'),
+                                      color: AppColors.tealPrimary,
+                                      icon: Icons.menu_book_rounded,
+                                    ),
+                                  ),
+                                ),
+                              ),
                               const SizedBox(width: 12),
-                              Expanded(child: FadeSlideIn(delay: const Duration(milliseconds: 180), child: TiltGlowCard(borderRadius: BorderRadius.circular(16), glowColor: AppColors.peachStart, child: _StatCard(value: '$totalAnswered', label: t('exercisesSolved'), color: AppColors.peachStart, icon: Icons.quiz_rounded)))),
+                              Expanded(
+                                child: FadeSlideIn(
+                                  delay: const Duration(milliseconds: 180),
+                                  child: TiltGlowCard(
+                                    borderRadius: BorderRadius.circular(16),
+                                    glowColor: AppColors.peachStart,
+                                    child: _StatCard(
+                                      value: '$totalAnswered',
+                                      label: t('exercisesSolved'),
+                                      color: AppColors.peachStart,
+                                      icon: Icons.quiz_rounded,
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ],
                           );
                           if (isNarrow) {
-                            return Column(children: [row.children[0], const SizedBox(height: 12), row.children[2]]);
+                            return Column(
+                              children: [
+                                row.children[0],
+                                const SizedBox(height: 12),
+                                row.children[2],
+                              ],
+                            );
                           }
                           return row;
                         } else {
                           // الرئيسية: show مكتمل + الدورات المتاحة (instead of تمارين محلولة)
                           final row = Row(
                             children: [
-                              Expanded(child: FadeSlideIn(delay: const Duration(milliseconds: 100), child: TiltGlowCard(borderRadius: BorderRadius.circular(16), glowColor: AppColors.tealPrimary, child: _StatCard(value: '$totalCompleted', label: t('completed'), color: AppColors.tealPrimary, icon: Icons.check_circle_rounded)))),
+                              Expanded(
+                                child: FadeSlideIn(
+                                  delay: const Duration(milliseconds: 100),
+                                  child: TiltGlowCard(
+                                    borderRadius: BorderRadius.circular(16),
+                                    glowColor: AppColors.tealPrimary,
+                                    child: _StatCard(
+                                      value: '$totalCompleted',
+                                      label: t('completed'),
+                                      color: AppColors.tealPrimary,
+                                      icon: Icons.check_circle_rounded,
+                                    ),
+                                  ),
+                                ),
+                              ),
                               const SizedBox(width: 12),
-                              Expanded(child: FadeSlideIn(delay: const Duration(milliseconds: 180), child: TiltGlowCard(borderRadius: BorderRadius.circular(16), glowColor: AppColors.tealLight, child: _StatCard(value: '$publishedCount', label: t('featuredCourses'), color: AppColors.tealLight, icon: Icons.layers_rounded)))),
+                              Expanded(
+                                child: FadeSlideIn(
+                                  delay: const Duration(milliseconds: 180),
+                                  child: TiltGlowCard(
+                                    borderRadius: BorderRadius.circular(16),
+                                    glowColor: AppColors.tealLight,
+                                    child: _StatCard(
+                                      value: '$publishedCount',
+                                      label: t('featuredCourses'),
+                                      color: AppColors.tealLight,
+                                      icon: Icons.layers_rounded,
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ],
                           );
                           if (isNarrow) {
-                            return Column(children: [row.children[0], const SizedBox(height: 12), row.children[2]]);
+                            return Column(
+                              children: [
+                                row.children[0],
+                                const SizedBox(height: 12),
+                                row.children[2],
+                              ],
+                            );
                           }
                           return row;
                         }
@@ -161,15 +248,26 @@ class _HomeScreenState extends State<HomeScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 28, 20, 12),
                 child: Row(
                   children: [
-                    Builder(builder: (context) {
-                      final isDark = Theme.of(context).brightness == Brightness.dark;
-                      return Text(
-                        widget.myCoursesOnly ? t('myCourses') : t('home'),
-                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: isDark ? Colors.white : AppColors.navyText),
-                      );
-                    }),
+                    Builder(
+                      builder: (context) {
+                        final isDark =
+                            Theme.of(context).brightness == Brightness.dark;
+                        return Text(
+                          widget.myCoursesOnly ? t('myCourses') : t('home'),
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                            color: isDark ? Colors.white : AppColors.navyText,
+                          ),
+                        );
+                      },
+                    ),
                     const Spacer(),
-                    Icon(Icons.arrow_forward_ios_rounded, size: 16, color: AppColors.grayLight),
+                    Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      size: 16,
+                      color: AppColors.grayLight,
+                    ),
                   ],
                 ),
               ),
@@ -180,24 +278,41 @@ class _HomeScreenState extends State<HomeScreen> {
               stream: db.publishedCoursesStream(),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return SliverFillRemaining(child: _ErrorState(t: t, error: snapshot.error));
+                  return SliverFillRemaining(
+                    child: _ErrorState(t: t, error: snapshot.error),
+                  );
                 }
                 if (!snapshot.hasData) {
-                  return const SliverFillRemaining(child: Center(child: CircularProgressIndicator()));
+                  return const SliverFillRemaining(
+                    child: Center(child: CircularProgressIndicator()),
+                  );
                 }
                 var courses = snapshot.data!;
                 if (widget.myCoursesOnly) {
-                  courses = courses.where((c) => widget.user.hasAccess(c.id)).toList();
+                  courses = courses
+                      .where((c) => widget.user.hasAccess(c.id))
+                      .toList();
                 }
                 final _q = _searchQuery.trim().toLowerCase();
                 if (_q.isNotEmpty) {
-                  final lang = Localizations.of<AppLocalizations>(context, AppLocalizations)!.languageCode;
+                  final lang = Localizations.of<AppLocalizations>(
+                    context,
+                    AppLocalizations,
+                  )!.languageCode;
                   courses = courses.where((c) {
                     final title = c.title.getWithFallback(lang).toLowerCase();
-                    final desc = c.description.getWithFallback(lang).toLowerCase();
-                    final titleAll = '${c.title.ar} ${c.title.en} ${c.title.fr}'.toLowerCase();
-                    final descAll = '${c.description.ar} ${c.description.en} ${c.description.fr}'.toLowerCase();
-                    return title.contains(_q) || desc.contains(_q) || titleAll.contains(_q) || descAll.contains(_q);
+                    final desc = c.description
+                        .getWithFallback(lang)
+                        .toLowerCase();
+                    final titleAll = '${c.title.ar} ${c.title.en} ${c.title.fr}'
+                        .toLowerCase();
+                    final descAll =
+                        '${c.description.ar} ${c.description.en} ${c.description.fr}'
+                            .toLowerCase();
+                    return title.contains(_q) ||
+                        desc.contains(_q) ||
+                        titleAll.contains(_q) ||
+                        descAll.contains(_q);
                   }).toList();
                 }
                 if (courses.isEmpty) {
@@ -206,9 +321,19 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.menu_book_rounded, size: 56, color: AppColors.grayLight),
+                          Icon(
+                            Icons.menu_book_rounded,
+                            size: 56,
+                            color: AppColors.grayLight,
+                          ),
                           const SizedBox(height: 12),
-                          Text(t('noCourses'), style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.grayMedium)),
+                          Text(
+                            t('noCourses'),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.grayMedium,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -219,39 +344,47 @@ class _HomeScreenState extends State<HomeScreen> {
                   stream: db.progressStream(widget.user.uid),
                   builder: (context, progressSnap) {
                     final progressData = progressSnap.data ?? {};
-                    final courseProgress = Map<String, dynamic>.from(progressData['courses'] as Map? ?? {});
+                    final courseProgress = Map<String, dynamic>.from(
+                      progressData['courses'] as Map? ?? {},
+                    );
                     return SliverPadding(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                       sliver: SliverGrid(
-                        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 400,
-                          mainAxisSpacing: 14,
-                          crossAxisSpacing: 14,
-                          mainAxisExtent: 375,
-                        ),
-                        delegate: SliverChildBuilderDelegate(
-                          (context, i) {
-                            final course = courses[i];
-                            final courseData = Map<String, dynamic>.from(courseProgress[course.id] as Map? ?? {});
-                            final completedCount = ((courseData['completed'] as List?)?.length ?? 0);
-                            return FadeSlideIn(
-                              delay: Duration(milliseconds: 80 * i),
-                              child: TiltGlowCard(
-                                borderRadius: BorderRadius.circular(20),
-                                glowColor: AppTheme.track(context, course.track),
-                                maxTilt: 5,
-                                child: _CourseCard(
-                                  course: course,
-                                  completedCount: completedCount,
-                                  onTap: () => Navigator.of(context).push(
-                                    MaterialPageRoute(builder: (_) => CourseDetailScreen(user: widget.user, course: course)),
+                        gridDelegate:
+                            const SliverGridDelegateWithMaxCrossAxisExtent(
+                              maxCrossAxisExtent: 400,
+                              mainAxisSpacing: 14,
+                              crossAxisSpacing: 14,
+                              mainAxisExtent: 375,
+                            ),
+                        delegate: SliverChildBuilderDelegate((context, i) {
+                          final course = courses[i];
+                          final courseData = Map<String, dynamic>.from(
+                            courseProgress[course.id] as Map? ?? {},
+                          );
+                          final completedCount =
+                              ((courseData['completed'] as List?)?.length ?? 0);
+                          return FadeSlideIn(
+                            delay: Duration(milliseconds: 80 * i),
+                            child: TiltGlowCard(
+                              borderRadius: BorderRadius.circular(20),
+                              glowColor: AppTheme.track(context, course.track),
+                              maxTilt: 5,
+                              child: _CourseCard(
+                                course: course,
+                                completedCount: completedCount,
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => CourseDetailScreen(
+                                      user: widget.user,
+                                      course: course,
+                                    ),
                                   ),
                                 ),
                               ),
-                            );
-                          },
-                          childCount: courses.length,
-                        ),
+                            ),
+                          );
+                        }, childCount: courses.length),
                       ),
                     );
                   },
@@ -274,7 +407,12 @@ class _StatCard extends StatelessWidget {
   final Color color;
   final IconData icon;
 
-  const _StatCard({required this.value, required this.label, required this.color, required this.icon});
+  const _StatCard({
+    required this.value,
+    required this.label,
+    required this.color,
+    required this.icon,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -306,8 +444,21 @@ class _StatCard extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(value, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: color)),
-              Text(label, style: const TextStyle(fontSize: 12, color: AppColors.grayMedium)),
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                  color: color,
+                ),
+              ),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.grayMedium,
+                ),
+              ),
             ],
           ),
         ],
@@ -330,14 +481,24 @@ class _CourseCard extends StatelessWidget {
     required this.onTap,
   });
 
-  static const _palette = [0xFF1A8A7A, 0xFF3BBFAE, 0xFFF5A623, 0xFF3B82F6, 0xFF8B5CF6, 0xFFEF4444];
+  static const _palette = [
+    0xFF1A8A7A,
+    0xFF3BBFAE,
+    0xFFF5A623,
+    0xFF3B82F6,
+    0xFF8B5CF6,
+    0xFFEF4444,
+  ];
   @override
   Widget build(BuildContext context) {
     final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations)!;
     final t = l10n.t;
     final lang = l10n.languageCode;
     final baseTrackColor = AppTheme.track(context, course.track);
-    final trackColor = (course.colorSeed >= 0 && course.colorSeed < _palette.length) ? Color(_palette[course.colorSeed]) : baseTrackColor;
+    final trackColor =
+        (course.colorSeed >= 0 && course.colorSeed < _palette.length)
+        ? Color(_palette[course.colorSeed])
+        : baseTrackColor;
 
     return GestureDetector(
       onTap: onTap,
@@ -345,7 +506,9 @@ class _CourseCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+          border: Border.all(
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.04),
@@ -360,20 +523,51 @@ class _CourseCard extends StatelessWidget {
             // Course image (if any)
             if (course.imageUrl.isNotEmpty)
               ClipRRect(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(20),
+                ),
                 child: SizedBox(
                   width: double.infinity,
                   height: course.imageHeight > 0 ? course.imageHeight : 160,
                   child: course.imageUrl.startsWith('data:')
-                      ? Builder(builder: (_) {
-                          try {
-                            final b64 = course.imageUrl.split(',').last;
-                            return Image.memory(base64Decode(b64), fit: course.boxFit, width: double.infinity, height: course.imageHeight > 0 ? course.imageHeight : 160);
-                          } catch (_) {
-                            return Image.network(course.imageUrl, fit: course.boxFit, errorBuilder: (_, __, ___) => Container(color: trackColor.withValues(alpha: 0.1), child: Icon(Icons.broken_image_rounded, color: trackColor)));
-                          }
-                        })
-                      : Image.network(course.imageUrl, fit: course.boxFit, errorBuilder: (_, __, ___) => Container(color: trackColor.withValues(alpha: 0.1), child: Icon(Icons.broken_image_rounded, color: trackColor))),
+                      ? Builder(
+                          builder: (_) {
+                            try {
+                              final b64 = course.imageUrl.split(',').last;
+                              return Image.memory(
+                                base64Decode(b64),
+                                fit: course.boxFit,
+                                width: double.infinity,
+                                height: course.imageHeight > 0
+                                    ? course.imageHeight
+                                    : 160,
+                              );
+                            } catch (_) {
+                              return Image.network(
+                                course.imageUrl,
+                                fit: course.boxFit,
+                                errorBuilder: (_, __, ___) => Container(
+                                  color: trackColor.withValues(alpha: 0.1),
+                                  child: Icon(
+                                    Icons.broken_image_rounded,
+                                    color: trackColor,
+                                  ),
+                                ),
+                              );
+                            }
+                          },
+                        )
+                      : Image.network(
+                          course.imageUrl,
+                          fit: course.boxFit,
+                          errorBuilder: (_, __, ___) => Container(
+                            color: trackColor.withValues(alpha: 0.1),
+                            child: Icon(
+                              Icons.broken_image_rounded,
+                              color: trackColor,
+                            ),
+                          ),
+                        ),
                 ),
               ),
             // Header with track color
@@ -383,9 +577,14 @@ class _CourseCard extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [trackColor.withValues(alpha: 0.15), trackColor.withValues(alpha: 0.05)],
+                  colors: [
+                    trackColor.withValues(alpha: 0.15),
+                    trackColor.withValues(alpha: 0.05),
+                  ],
                 ),
-                borderRadius: course.imageUrl.isNotEmpty ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(20)),
+                borderRadius: course.imageUrl.isNotEmpty
+                    ? BorderRadius.zero
+                    : const BorderRadius.vertical(top: Radius.circular(20)),
               ),
               child: Row(
                 children: [
@@ -396,11 +595,13 @@ class _CourseCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
-                      course.track == 'web' || course.track == '1787326651194000'
+                      course.track == 'web' ||
+                              course.track == '1787326651194000'
                           ? Icons.language_rounded
-                          : course.track == 'ai_automation' || course.track == '1794165775204000'
-                              ? Icons.memory_rounded
-                              : Icons.smartphone_rounded,
+                          : course.track == 'ai_automation' ||
+                                course.track == '1794165775204000'
+                          ? Icons.memory_rounded
+                          : Icons.smartphone_rounded,
                       color: trackColor,
                       size: 24,
                     ),
@@ -412,24 +613,39 @@ class _CourseCard extends StatelessWidget {
                       children: [
                         Text(
                           course.title.getWithFallback(lang),
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 17,
+                          ),
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          course.track == 'web' || course.track == '1787326651194000'
+                          course.track == 'web' ||
+                                  course.track == '1787326651194000'
                               ? t('webDevelopment')
-                              : course.track == 'ai_automation' || course.track == '1794165775204000'
-                                  ? t('aiAutomation')
-                                  : t('mobileDevelopment'),
-                          style: const TextStyle(fontSize: 13, color: AppColors.grayMedium),
+                              : course.track == 'ai_automation' ||
+                                    course.track == '1794165775204000'
+                              ? t('aiAutomation')
+                              : t('mobileDevelopment'),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: AppColors.grayMedium,
+                          ),
                         ),
                       ],
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
-                      color: (course.isFree ? AppColors.success : AppColors.warning).withValues(alpha: 0.15),
+                      color:
+                          (course.isFree
+                                  ? AppColors.success
+                                  : AppColors.warning)
+                              .withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(100),
                     ),
                     child: Text(
@@ -437,7 +653,9 @@ class _CourseCard extends StatelessWidget {
                       style: TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 13,
-                        color: course.isFree ? AppColors.success : AppColors.warning,
+                        color: course.isFree
+                            ? AppColors.success
+                            : AppColors.warning,
                       ),
                     ),
                   ),
@@ -454,20 +672,35 @@ class _CourseCard extends StatelessWidget {
                     course.description.getWithFallback(lang),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: AppColors.grayMedium, height: 1.6, fontSize: 14),
+                    style: const TextStyle(
+                      color: AppColors.grayMedium,
+                      height: 1.6,
+                      fontSize: 14,
+                    ),
                   ),
                   if (completedCount > 0) ...[
                     const SizedBox(height: 12),
                     Row(
                       children: [
-                        Icon(Icons.check_circle_rounded, size: 16, color: AppColors.success),
+                        Icon(
+                          Icons.check_circle_rounded,
+                          size: 16,
+                          color: AppColors.success,
+                        ),
                         const SizedBox(width: 6),
                         Text(
                           '$completedCount ${t('completed')}',
-                          style: TextStyle(fontSize: 13, color: AppColors.success, fontWeight: FontWeight.w700),
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: AppColors.success,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                         const Spacer(),
-                        Icon(Icons.chevron_left_rounded, color: AppColors.grayLight),
+                        Icon(
+                          Icons.chevron_left_rounded,
+                          color: AppColors.grayLight,
+                        ),
                       ],
                     ),
                   ],
@@ -499,10 +732,20 @@ class _ErrorState extends StatelessWidget {
           children: [
             Icon(Icons.error_outline, size: 56, color: AppColors.danger),
             const SizedBox(height: 12),
-            Text(t('error'), style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text(
+              t('error'),
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
             if (error != null) ...[
               const SizedBox(height: 8),
-              Text(error.toString(), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: AppColors.grayMedium)),
+              Text(
+                error.toString(),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.grayMedium,
+                ),
+              ),
             ],
           ],
         ),
