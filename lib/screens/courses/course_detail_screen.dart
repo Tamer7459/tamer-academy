@@ -707,7 +707,7 @@ class _LessonTile extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
 
     final hasVideo = lesson.videoUrl.isNotEmpty;
-    final hasCode = lesson.codeHtml.isNotEmpty || lesson.codeDart.isNotEmpty;
+    final hasCode = true; // كل درس يظهر له شارة "Code" افتراضياً
     final hasExercise = lesson.exercise?.hasExercise ?? false;
     final hasQuestions = lesson.hasQuestions;
     final hasHomework = lesson.hasHomeworkTask;
@@ -861,10 +861,7 @@ class _LessonTile extends StatelessWidget {
                             ),
                           ],
                           if (!hasVideo && !hasCode && !hasExercise && !hasQuestions && !hasHomework) ...[
-                            Text(
-                              isDone ? l10n.t('completed') : l10n.t('lesson'),
-                              style: TextStyle(fontSize: 12, color: AppColors.grayMedium),
-                            ),
+                            // لا توجد شارة افتراضية — كل درس يحمل شارة Code أعلاه
                           ],
                         ],
                       ),

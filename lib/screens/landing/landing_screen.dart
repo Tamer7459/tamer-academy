@@ -5,11 +5,14 @@ import 'package:provider/provider.dart';
 
 import '../../core/app_localizations.dart';
 import '../../core/app_theme.dart';
+import '../../core/breakpoints.dart';
+import '../../core/design_tokens.dart';
 import '../../models/track.dart';
 import '../../services/database_service.dart';
 import '../../state/app_state.dart';
 import '../../widgets/animated_widgets.dart';
 import '../../widgets/impressive_widgets.dart';
+import '../../widgets/terminal_window.dart';
 import '../auth/login_screen.dart';
 
 class LandingScreen extends StatefulWidget {
@@ -34,29 +37,76 @@ class _LandingScreenState extends State<LandingScreen> {
     final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations)!;
     final t = l10n.t;
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final isWide = constraints.maxWidth > 900;
+            final isWide = constraints.maxWidth > Breakpoints.medium;
             return SingleChildScrollView(
-              padding: EdgeInsets.symmetric(horizontal: isWide ? 48 : 20),
+              padding: EdgeInsets.symmetric(
+                horizontal: isWide ? 48 : (Breakpoints.isSmall(context) ? 12 : 20),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  FadeSlideIn(delay: const Duration(milliseconds: 80), child: _TopBar(t: t, isWide: isWide, loggedIn: widget.loggedIn, isAdmin: widget.isAdmin, onEnter: widget.onEnter)),
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 80),
+                    child: _TopBar(
+                      t: t,
+                      isWide: isWide,
+                      loggedIn: widget.loggedIn,
+                      isAdmin: widget.isAdmin,
+                      onEnter: widget.onEnter,
+                    ),
+                  ),
                   const SizedBox(height: 40),
-                  FadeSlideIn(delay: const Duration(milliseconds: 160), offset: const Offset(0, 30), child: _HeroSection(t: t, isWide: isWide, loggedIn: widget.loggedIn, isAdmin: widget.isAdmin, onEnter: widget.onEnter)),
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 160),
+                    offset: const Offset(0, 30),
+                    child: _HeroSection(
+                      t: t,
+                      isWide: isWide,
+                      loggedIn: widget.loggedIn,
+                      isAdmin: widget.isAdmin,
+                      onEnter: widget.onEnter,
+                    ),
+                  ),
                   const SizedBox(height: 72),
-                  FadeSlideIn(delay: const Duration(milliseconds: 280), child: _TracksSection(t: t, isWide: isWide)),
+                  // Terminal showcase section (before tracks)
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 220),
+                    child: _TerminalShowcase(t: t, isWide: isWide),
+                  ),
                   const SizedBox(height: 72),
-                  FadeSlideIn(delay: const Duration(milliseconds: 360), child: _FeatureShowcase(t: t, isWide: isWide)),
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 280),
+                    child: _TracksSection(t: t, isWide: isWide),
+                  ),
                   const SizedBox(height: 72),
-                  FadeSlideIn(delay: const Duration(milliseconds: 440), child: _WhyUsSection(t: t, isWide: isWide)),
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 360),
+                    child: _FeatureShowcase(t: t, isWide: isWide),
+                  ),
                   const SizedBox(height: 72),
-                  FadeSlideIn(delay: const Duration(milliseconds: 520), child: _JoinBanner(t: t, isWide: isWide, loggedIn: widget.loggedIn, isAdmin: widget.isAdmin, onEnter: widget.onEnter)),
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 440),
+                    child: _WhyUsSection(t: t, isWide: isWide),
+                  ),
+                  const SizedBox(height: 72),
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 520),
+                    child: _JoinBanner(
+                      t: t,
+                      isWide: isWide,
+                      loggedIn: widget.loggedIn,
+                      isAdmin: widget.isAdmin,
+                      onEnter: widget.onEnter,
+                    ),
+                  ),
                   const SizedBox(height: 48),
-                  FadeSlideIn(delay: const Duration(milliseconds: 600), child: _Footer(t: t)),
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 600),
+                    child: _Footer(t: t),
+                  ),
                   const SizedBox(height: 24),
                 ],
               ),
@@ -99,7 +149,12 @@ class _TopBar extends StatelessWidget {
             color: AppColors.tealPrimary.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Image.asset('assets/logo.png', width: 32, height: 32, fit: BoxFit.cover),
+          child: Image.asset(
+            'assets/logo.png',
+            width: 32,
+            height: 32,
+            fit: BoxFit.cover,
+          ),
         ),
         const SizedBox(width: 10),
         if (!compact)
@@ -115,7 +170,11 @@ class _TopBar extends StatelessWidget {
         IconButton(
           tooltip: t('theme'),
           onPressed: () => context.read<AppState>().toggleTheme(),
-          icon: Icon(state.themeMode == ThemeMode.dark ? Icons.light_mode : Icons.dark_mode),
+          icon: Icon(
+            state.themeMode == ThemeMode.dark
+                ? Icons.light_mode
+                : Icons.dark_mode,
+          ),
         ),
         PopupMenuButton<String>(
           tooltip: t('language'),
@@ -131,14 +190,16 @@ class _TopBar extends StatelessWidget {
         if (loggedIn)
           FilledButton.icon(
             onPressed: onEnter,
-            icon: Icon(isAdmin ? Icons.dashboard_rounded : Icons.rocket_launch_rounded),
+            icon: Icon(
+              isAdmin ? Icons.dashboard_rounded : Icons.rocket_launch_rounded,
+            ),
             label: Text(isAdmin ? t('enterDashboard') : t('enterApp')),
           )
         else
           FilledButton.icon(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const LoginScreen()),
-            ),
+            onPressed: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const LoginScreen())),
             icon: const Icon(Icons.login),
             label: Text(t('login')),
           ),
@@ -172,14 +233,29 @@ class _HeroSection extends StatelessWidget {
         ? Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Expanded(flex: 5, child: _HeroText(t: t, style: style, loggedIn: loggedIn, isAdmin: isAdmin, onEnter: onEnter)),
+              Expanded(
+                flex: 5,
+                child: _HeroText(
+                  t: t,
+                  style: style,
+                  loggedIn: loggedIn,
+                  isAdmin: isAdmin,
+                  onEnter: onEnter,
+                ),
+              ),
               const SizedBox(width: 48),
               Expanded(flex: 5, child: _HeroCard()),
             ],
           )
         : Column(
             children: [
-              _HeroText(t: t, style: style, loggedIn: loggedIn, isAdmin: isAdmin, onEnter: onEnter),
+              _HeroText(
+                t: t,
+                style: style,
+                loggedIn: loggedIn,
+                isAdmin: isAdmin,
+                onEnter: onEnter,
+              ),
               const SizedBox(height: 40),
               _HeroCard(),
             ],
@@ -222,7 +298,11 @@ class _HeroText extends StatelessWidget {
           ),
           child: Text(
             t('tagline'),
-            style: TextStyle(color: AppColors.tealPrimary, fontWeight: FontWeight.w700, fontSize: 14),
+            style: TextStyle(
+              color: AppColors.tealPrimary,
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+            ),
           ),
         ),
         const SizedBox(height: 24),
@@ -231,13 +311,19 @@ class _HeroText extends StatelessWidget {
           style: style.headlineLarge?.copyWith(
             fontWeight: FontWeight.w900,
             height: 1.2,
-            fontSize: style.headlineLarge?.fontSize != null ? (style.headlineLarge!.fontSize! * 1.1) : 40,
+            fontSize: style.headlineLarge?.fontSize != null
+                ? (style.headlineLarge!.fontSize! * 1.1)
+                : 40,
           ),
         ),
         const SizedBox(height: 16),
         Text(
           t('heroSubtitle'),
-          style: style.bodyLarge?.copyWith(height: 1.8, color: AppColors.grayMedium, fontSize: 17),
+          style: style.bodyLarge?.copyWith(
+            height: 1.8,
+            color: AppColors.grayMedium,
+            fontSize: 17,
+          ),
         ),
         const SizedBox(height: 32),
         Wrap(
@@ -246,11 +332,17 @@ class _HeroText extends StatelessWidget {
           children: [
             MagneticButton(
               child: NeonButton(
-                label: loggedIn && isAdmin ? t('enterDashboard') : t('getStarted'),
-                icon: loggedIn && isAdmin ? Icons.dashboard_rounded : Icons.rocket_launch_rounded,
+                label: loggedIn && isAdmin
+                    ? t('enterDashboard')
+                    : t('getStarted'),
+                icon: loggedIn && isAdmin
+                    ? Icons.dashboard_rounded
+                    : Icons.rocket_launch_rounded,
                 onPressed: loggedIn && onEnter != null
                     ? onEnter
-                    : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoginScreen())),
+                    : () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const LoginScreen()),
+                      ),
               ),
             ),
             TiltGlowCard(
@@ -261,11 +353,22 @@ class _HeroText extends StatelessWidget {
               child: OutlinedButton.icon(
                 onPressed: () {
                   final ctx = _SectionKeys.tracks.currentContext;
-                  if (ctx != null) Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 600), curve: Curves.easeOut);
+                  if (ctx != null)
+                    Scrollable.ensureVisible(
+                      ctx,
+                      duration: const Duration(milliseconds: 600),
+                      curve: Curves.easeOut,
+                    );
                 },
                 style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 18),
-                  textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 28,
+                    vertical: 18,
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 icon: const Icon(Icons.menu_book_rounded),
                 label: Text(t('learnMore')),
@@ -304,9 +407,50 @@ class _HeroCard extends StatelessWidget {
   }
 }
 
-// ══════════════════════════════════════════════
+// ══════════════════════════════════════════════════════════════════════════════
+// TERMINAL SHOWCASE SECTION (before tracks)
+// ══════════════════════════════════════════════════════════════════════════════
+class _TerminalShowcase extends StatelessWidget {
+  final String Function(String) t;
+  final bool isWide;
+
+  const _TerminalShowcase({required this.t, required this.isWide});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Terminal',
+          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+            fontWeight: FontWeight.w900,
+            fontSize: 24,
+            fontFamily: DTypography.heading,
+            color: isDark ? DColorsDark.onSurface : DColorsLight.onSurface,
+          ),
+        ),
+        const SizedBox(height: DTokens.spaceSm),
+        Text(
+          'تجربة برمجة حقيقية — من terminal إلى production',
+          style: TextStyle(
+            color: isDark
+                ? DColorsDark.onSurfaceDim
+                : DColorsLight.onSurfaceDim,
+            fontSize: 14,
+          ),
+        ),
+        const SizedBox(height: DTokens.spaceLg),
+        SizedBox(height: 360, child: TerminalWindow(onFinalCommandTap: () {})),
+      ],
+    );
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
 // TRACKS SECTION
-// ══════════════════════════════════════════════
+// ══════════════════════════════════════════════════════════════════════════════
 class _SectionKeys {
   static final tracks = GlobalKey();
   static final why = GlobalKey();
@@ -322,7 +466,10 @@ class _TracksSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final db = context.watch<DatabaseService>();
-    final lang = Localizations.of<AppLocalizations>(context, AppLocalizations)!.languageCode;
+    final lang = Localizations.of<AppLocalizations>(
+      context,
+      AppLocalizations,
+    )!.languageCode;
 
     return Column(
       key: _SectionKeys.tracks,
@@ -330,7 +477,10 @@ class _TracksSection extends StatelessWidget {
       children: [
         Text(
           t('tracks'),
-          style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900, fontSize: 28),
+          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+            fontWeight: FontWeight.w900,
+            fontSize: 28,
+          ),
         ),
         const SizedBox(height: 8),
         Text(
@@ -341,19 +491,40 @@ class _TracksSection extends StatelessWidget {
         StreamBuilder<List<Track>>(
           stream: db.publishedTracksStream(),
           builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return Text(
+                t('moreComingSoon'),
+                style: const TextStyle(
+                  color: AppColors.grayMedium,
+                  decoration: TextDecoration.none,
+                ),
+              );
+            }
             final tracks = snapshot.data ?? [];
             if (tracks.isEmpty) {
               return Row(
                 children: [
-                  Icon(Icons.rocket_launch, size: 18, color: AppColors.grayMedium),
+                  Icon(
+                    Icons.rocket_launch,
+                    size: 18,
+                    color: AppColors.grayMedium,
+                  ),
                   const SizedBox(width: 8),
-                  Text(t('moreComingSoon'), style: TextStyle(color: AppColors.grayMedium)),
+                  Text(
+                    t('moreComingSoon'),
+                    style: const TextStyle(
+                      color: AppColors.grayMedium,
+                      decoration: TextDecoration.none,
+                    ),
+                  ),
                 ],
               );
             }
             return LayoutBuilder(
               builder: (context, constraints) {
-                final width = isWide ? (constraints.maxWidth - 24) / 2 : constraints.maxWidth;
+                final width = isWide
+                    ? (constraints.maxWidth - 24) / 2
+                    : constraints.maxWidth;
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -374,7 +545,9 @@ class _TracksSection extends StatelessWidget {
                               icon: Icons.category_rounded,
                               title: track.name.getWithFallback(lang),
                               desc: track.description.getWithFallback(lang),
-                              tags: tags.isNotEmpty ? tags : ['Flutter', 'Dart'],
+                              tags: tags.isNotEmpty
+                                  ? tags
+                                  : ['Flutter', 'Dart'],
                               color: trackColor,
                               imageUrl: track.imageUrl,
                               imageWidth: track.imageWidth,
@@ -387,18 +560,34 @@ class _TracksSection extends StatelessWidget {
                     ),
                     const SizedBox(height: 24),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.tealPrimary.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(100),
-                        border: Border.all(color: AppColors.tealPrimary.withValues(alpha: 0.15)),
+                        border: Border.all(
+                          color: AppColors.tealPrimary.withValues(alpha: 0.15),
+                        ),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.hourglass_top_rounded, size: 18, color: AppColors.tealPrimary),
+                          Icon(
+                            Icons.hourglass_top_rounded,
+                            size: 18,
+                            color: AppColors.tealPrimary,
+                          ),
                           const SizedBox(width: 8),
-                          Text(t('comingSoonTracks'), style: TextStyle(color: AppColors.tealPrimary, fontWeight: FontWeight.w800, fontSize: 14)),
+                          Text(
+                            t('comingSoonTracks'),
+                            style: TextStyle(
+                              color: AppColors.tealPrimary,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -436,6 +625,40 @@ class _TrackCard extends StatelessWidget {
     this.imageFit = BoxFit.cover,
   });
 
+  Widget _trackImage({
+    required String imageUrl,
+    required double height,
+    required double width,
+    required BoxFit fit,
+    required Widget fallback,
+  }) {
+    if (imageUrl.startsWith('data:')) {
+      try {
+        final bytes = base64Decode(imageUrl.split(',').last);
+        return Image.memory(
+          bytes,
+          height: height,
+          width: width,
+          fit: fit,
+          errorBuilder: (_, __, ___) => fallback,
+        );
+      } catch (_) {
+        return SizedBox(
+          height: height,
+          width: width,
+          child: Center(child: fallback),
+        );
+      }
+    }
+    return Image.network(
+      imageUrl,
+      height: height,
+      width: width,
+      fit: fit,
+      errorBuilder: (_, __, ___) => fallback,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -458,43 +681,75 @@ class _TrackCard extends StatelessWidget {
           if (imageUrl.isNotEmpty)
             ClipRRect(
               borderRadius: BorderRadius.circular(14),
-              child: imageUrl.startsWith('data:')
-                  ? Image.memory(
-                      base64Decode(imageUrl.split(',').last),
-                      height: imageHeight > 0 ? imageHeight : 120,
-                      width: imageWidth > 0 ? imageWidth : double.infinity,
-                      fit: imageFit,
-                    )
-                  : Image.network(
-                      imageUrl,
-                      height: imageHeight > 0 ? imageHeight : 120,
-                      width: imageWidth > 0 ? imageWidth : double.infinity,
-                      fit: imageFit,
-                    ),
+              child: _trackImage(
+                imageUrl: imageUrl,
+                height: imageHeight > 0 ? imageHeight : 120,
+                width: imageWidth > 0 ? imageWidth : double.infinity,
+                fit: imageFit,
+                fallback: HoverIcon(
+                  icon: icon,
+                  color: color,
+                  size: 32,
+                  bgColor: color.withValues(alpha: 0.12),
+                ),
+              ),
             )
           else
-            HoverIcon(icon: icon, color: color, size: 32, bgColor: color.withValues(alpha: 0.12)),
+            HoverIcon(
+              icon: icon,
+              color: color,
+              size: 32,
+              bgColor: color.withValues(alpha: 0.12),
+            ),
           const SizedBox(height: 20),
-          Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900, fontSize: 22)),
+          Text(
+            title,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w900,
+              fontSize: 22,
+              decoration: TextDecoration.none,
+            ),
+          ),
           const SizedBox(height: 8),
-          Text(desc, style: const TextStyle(height: 1.7, color: AppColors.grayMedium, fontSize: 15)),
+          Text(
+            desc,
+            style: const TextStyle(
+              height: 1.7,
+              color: AppColors.grayMedium,
+              fontSize: 15,
+              decoration: TextDecoration.none,
+            ),
+          ),
           const SizedBox(height: 20),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: tags
-                .map((tag) => HoverCard(
-                      hoverScale: 1.08,
-                      borderRadius: BorderRadius.circular(100),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: color.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(100),
-                        ),
-                        child: Text(tag, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 13)),
+                .map(
+                  (tag) => HoverCard(
+                    hoverScale: 1.08,
+                    borderRadius: BorderRadius.circular(100),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 6,
                       ),
-                    ))
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(100),
+                      ),
+                      child: Text(
+                        tag,
+                        style: TextStyle(
+                          color: color,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                          decoration: TextDecoration.none,
+                        ),
+                      ),
+                    ),
+                  ),
+                )
                 .toList(),
           ),
         ],
@@ -535,29 +790,32 @@ class _FeatureShowcase extends StatelessWidget {
             ),
           ],
         ),
-      child: isWide
-          ? Padding(
-              padding: const EdgeInsets.all(40),
-              child: Row(
-                children: [
-                  // Left: Laptop + Phone mockup
-                  Expanded(flex: 5, child: Floating(child: _DeviceMockup(t: t))),
-                  const SizedBox(width: 40),
-                  // Right: Features list
-                  Expanded(flex: 5, child: _FeatureList(t: t)),
-                ],
+        child: isWide
+            ? Padding(
+                padding: const EdgeInsets.all(40),
+                child: Row(
+                  children: [
+                    // Left: Laptop + Phone mockup
+                    Expanded(
+                      flex: 5,
+                      child: Floating(child: _DeviceMockup(t: t)),
+                    ),
+                    const SizedBox(width: 40),
+                    // Right: Features list
+                    Expanded(flex: 5, child: _FeatureList(t: t)),
+                  ],
+                ),
+              )
+            : Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  children: [
+                    _FeatureList(t: t),
+                    const SizedBox(height: 32),
+                    Floating(child: _DeviceMockup(t: t)),
+                  ],
+                ),
               ),
-            )
-          : Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                children: [
-                  _FeatureList(t: t),
-                  const SizedBox(height: 32),
-                  Floating(child: _DeviceMockup(t: t)),
-                ],
-              ),
-            ),
       ),
     );
   }
@@ -593,7 +851,11 @@ class _DeviceMockup extends StatelessWidget {
                     topRight: Radius.circular(14),
                   ),
                   boxShadow: [
-                    BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 24, offset: const Offset(0, 10)),
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.3),
+                      blurRadius: 24,
+                      offset: const Offset(0, 10),
+                    ),
                   ],
                 ),
                 child: Column(
@@ -602,7 +864,9 @@ class _DeviceMockup extends StatelessWidget {
                       height: 14,
                       decoration: const BoxDecoration(
                         color: Color(0xFF2C2C2E),
-                        borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
+                        borderRadius: BorderRadius.vertical(
+                          top: Radius.circular(14),
+                        ),
                       ),
                       child: Center(
                         child: Container(
@@ -633,42 +897,109 @@ class _DeviceMockup extends StatelessWidget {
                             children: [
                               Row(
                                 children: [
-                                  ...List.generate(3, (i) => Container(
-                                    width: 7, height: 7,
-                                    margin: const EdgeInsets.only(right: 4),
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: [const Color(0xFFFF5F57), const Color(0xFFFFBD2E), const Color(0xFF28C840)][i],
+                                  ...List.generate(
+                                    3,
+                                    (i) => Container(
+                                      width: 7,
+                                      height: 7,
+                                      margin: const EdgeInsets.only(right: 4),
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: [
+                                          const Color(0xFFFF5F57),
+                                          const Color(0xFFFFBD2E),
+                                          const Color(0xFF28C840),
+                                        ][i],
+                                      ),
                                     ),
-                                  )),
+                                  ),
                                   const SizedBox(width: 8),
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 1,
+                                    ),
                                     decoration: BoxDecoration(
-                                      color: Colors.white.withValues(alpha: 0.08),
+                                      color: Colors.white.withValues(
+                                        alpha: 0.08,
+                                      ),
                                       borderRadius: BorderRadius.circular(3),
                                     ),
                                     child: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Icon(Icons.folder_rounded, size: 7, color: Colors.white.withValues(alpha: 0.5)),
+                                        Icon(
+                                          Icons.folder_rounded,
+                                          size: 7,
+                                          color: Colors.white.withValues(
+                                            alpha: 0.5,
+                                          ),
+                                        ),
                                         const SizedBox(width: 3),
-                                        Text('tamer_academy/lib', style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 7)),
+                                        Text(
+                                          'tamer_academy/lib',
+                                          style: TextStyle(
+                                            color: Colors.white.withValues(
+                                              alpha: 0.5,
+                                            ),
+                                            fontSize: 7,
+                                          ),
+                                        ),
                                       ],
                                     ),
                                   ),
                                 ],
                               ),
                               const SizedBox(height: 6),
-                              _DarkCodeLine(num: '1', text: 'import', keyword: 'package:flutter/material.dart', color: const Color(0xFFCF8E6D)),
+                              _DarkCodeLine(
+                                num: '1',
+                                text: 'import',
+                                keyword: 'package:flutter/material.dart',
+                                color: const Color(0xFFCF8E6D),
+                              ),
                               _DarkCodeLine(num: '2', text: '', keyword: ''),
-                              _DarkCodeLine(num: '3', text: 'class ', keyword: 'Course {', color: const Color(0xFFE06C75)),
-                              _DarkCodeLine(num: '4', text: '  final ', keyword: 'title = "Tamer Academy";', color: const Color(0xFF61AFEF)),
-                              _DarkCodeLine(num: '5', text: '  track: ', keyword: 'Track.web,', color: const Color(0xFFC678DD)),
-                              _DarkCodeLine(num: '6', text: '  ', keyword: 'interactive: true,', color: const Color(0xFFE5C07B)),
-                              _DarkCodeLine(num: '7', text: '  ', keyword: 'liveResult: true,', color: const Color(0xFFE5C07B)),
-                              _DarkCodeLine(num: '8', text: '  ', keyword: 'freeAccess: true,', color: const Color(0xFFE5C07B)),
-                              _DarkCodeLine(num: '9', text: '}', keyword: '', color: const Color(0xFFE06C75)),
+                              _DarkCodeLine(
+                                num: '3',
+                                text: 'class ',
+                                keyword: 'Course {',
+                                color: const Color(0xFFE06C75),
+                              ),
+                              _DarkCodeLine(
+                                num: '4',
+                                text: '  final ',
+                                keyword: 'title = "Tamer Academy";',
+                                color: const Color(0xFF61AFEF),
+                              ),
+                              _DarkCodeLine(
+                                num: '5',
+                                text: '  track: ',
+                                keyword: 'Track.web,',
+                                color: const Color(0xFFC678DD),
+                              ),
+                              _DarkCodeLine(
+                                num: '6',
+                                text: '  ',
+                                keyword: 'interactive: true,',
+                                color: const Color(0xFFE5C07B),
+                              ),
+                              _DarkCodeLine(
+                                num: '7',
+                                text: '  ',
+                                keyword: 'liveResult: true,',
+                                color: const Color(0xFFE5C07B),
+                              ),
+                              _DarkCodeLine(
+                                num: '8',
+                                text: '  ',
+                                keyword: 'freeAccess: true,',
+                                color: const Color(0xFFE5C07B),
+                              ),
+                              _DarkCodeLine(
+                                num: '9',
+                                text: '}',
+                                keyword: '',
+                                color: const Color(0xFFE06C75),
+                              ),
                             ],
                           ),
                         ),
@@ -678,7 +1009,9 @@ class _DeviceMockup extends StatelessWidget {
                       height: 18,
                       decoration: const BoxDecoration(
                         color: Color(0xFF2C2C2E),
-                        borderRadius: BorderRadius.vertical(bottom: Radius.circular(6)),
+                        borderRadius: BorderRadius.vertical(
+                          bottom: Radius.circular(6),
+                        ),
                       ),
                       child: Center(
                         child: Container(
@@ -705,7 +1038,11 @@ class _DeviceMockup extends StatelessWidget {
                   color: const Color(0xFF1C1C1E),
                   borderRadius: BorderRadius.circular(18),
                   boxShadow: [
-                    BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 16, offset: const Offset(0, 6)),
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.25),
+                      blurRadius: 16,
+                      offset: const Offset(0, 6),
+                    ),
                   ],
                 ),
                 child: Column(
@@ -739,12 +1076,21 @@ class _DeviceMockup extends StatelessWidget {
                           child: Column(
                             children: [
                               const SizedBox(height: 6),
-                              Icon(Icons.phone_android_rounded, color: Colors.white.withValues(alpha: 0.9), size: 18),
+                              Icon(
+                                Icons.phone_android_rounded,
+                                color: Colors.white.withValues(alpha: 0.9),
+                                size: 18,
+                              ),
                               const SizedBox(height: 6),
                               Text(
                                 t('mobileDevelopment'),
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.w800, height: 1.3),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 7,
+                                  fontWeight: FontWeight.w800,
+                                  height: 1.3,
+                                ),
                               ),
                               const SizedBox(height: 8),
                               Container(
@@ -756,27 +1102,85 @@ class _DeviceMockup extends StatelessWidget {
                                 ),
                                 child: Column(
                                   children: [
-                                    Container(height: 3, width: 40, decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.4), borderRadius: BorderRadius.circular(100))),
+                                    Container(
+                                      height: 3,
+                                      width: 40,
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.4,
+                                        ),
+                                        borderRadius: BorderRadius.circular(
+                                          100,
+                                        ),
+                                      ),
+                                    ),
                                     const SizedBox(height: 4),
                                     Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
                                       children: [
-                                        Container(width: 14, height: 14, decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(4))),
+                                        Container(
+                                          width: 14,
+                                          height: 14,
+                                          decoration: BoxDecoration(
+                                            color: Colors.white.withValues(
+                                              alpha: 0.2,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              4,
+                                            ),
+                                          ),
+                                        ),
                                         const SizedBox(width: 4),
-                                        Container(width: 14, height: 14, decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(4))),
+                                        Container(
+                                          width: 14,
+                                          height: 14,
+                                          decoration: BoxDecoration(
+                                            color: Colors.white.withValues(
+                                              alpha: 0.2,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              4,
+                                            ),
+                                          ),
+                                        ),
                                         const SizedBox(width: 4),
-                                        Container(width: 14, height: 14, decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(4))),
+                                        Container(
+                                          width: 14,
+                                          height: 14,
+                                          decoration: BoxDecoration(
+                                            color: Colors.white.withValues(
+                                              alpha: 0.2,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              4,
+                                            ),
+                                          ),
+                                        ),
                                       ],
                                     ),
                                     const SizedBox(height: 4),
-                                    Container(height: 3, width: 30, decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.3), borderRadius: BorderRadius.circular(100))),
+                                    Container(
+                                      height: 3,
+                                      width: 30,
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.3,
+                                        ),
+                                        borderRadius: BorderRadius.circular(
+                                          100,
+                                        ),
+                                      ),
+                                    ),
                                   ],
                                 ),
                               ),
                               const SizedBox(height: 6),
                               Container(
                                 width: double.infinity,
-                                padding: const EdgeInsets.symmetric(vertical: 3),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 3,
+                                ),
                                 decoration: BoxDecoration(
                                   color: Colors.white.withValues(alpha: 0.9),
                                   borderRadius: BorderRadius.circular(4),
@@ -784,7 +1188,11 @@ class _DeviceMockup extends StatelessWidget {
                                 child: Text(
                                   t('getStarted'),
                                   textAlign: TextAlign.center,
-                                  style: TextStyle(color: AppColors.tealPrimary, fontSize: 6, fontWeight: FontWeight.w800),
+                                  style: TextStyle(
+                                    color: AppColors.tealPrimary,
+                                    fontSize: 6,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
                               ),
                             ],
@@ -804,14 +1212,30 @@ class _DeviceMockup extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(8),
-                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 8)],
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.08),
+                      blurRadius: 8,
+                    ),
+                  ],
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.check_circle_rounded, size: 10, color: AppColors.success),
+                    Icon(
+                      Icons.check_circle_rounded,
+                      size: 10,
+                      color: AppColors.success,
+                    ),
                     const SizedBox(width: 4),
-                    Text('100%', style: TextStyle(fontSize: 8, fontWeight: FontWeight.w800, color: AppColors.success)),
+                    Text(
+                      '100%',
+                      style: TextStyle(
+                        fontSize: 8,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.success,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -824,14 +1248,30 @@ class _DeviceMockup extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(8),
-                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 8)],
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.08),
+                      blurRadius: 8,
+                    ),
+                  ],
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.star_rounded, size: 10, color: AppColors.warning),
+                    Icon(
+                      Icons.star_rounded,
+                      size: 10,
+                      color: AppColors.warning,
+                    ),
                     const SizedBox(width: 4),
-                    Text('Flutter', style: TextStyle(fontSize: 8, fontWeight: FontWeight.w800, color: AppColors.warning)),
+                    Text(
+                      'Flutter',
+                      style: TextStyle(
+                        fontSize: 8,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.warning,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -849,7 +1289,12 @@ class _DarkCodeLine extends StatelessWidget {
   final String keyword;
   final Color? color;
 
-  const _DarkCodeLine({required this.num, required this.text, required this.keyword, this.color});
+  const _DarkCodeLine({
+    required this.num,
+    required this.text,
+    required this.keyword,
+    this.color,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -860,15 +1305,35 @@ class _DarkCodeLine extends StatelessWidget {
         children: [
           SizedBox(
             width: 14,
-            child: Text(num, style: TextStyle(color: Colors.white.withValues(alpha: 0.2), fontSize: 7, fontFamily: 'monospace')),
+            child: Text(
+              num,
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.2),
+                fontSize: 7,
+                fontFamily: 'monospace',
+              ),
+            ),
           ),
           Expanded(
             child: RichText(
               text: TextSpan(
-                style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 7.5, fontFamily: 'monospace', height: 1.5),
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.85),
+                  fontSize: 7.5,
+                  fontFamily: 'monospace',
+                  height: 1.5,
+                ),
                 children: [
-                  TextSpan(text: text, style: TextStyle(color: color)),
-                  TextSpan(text: keyword, style: TextStyle(color: color ?? Colors.white.withValues(alpha: 0.85))),
+                  TextSpan(
+                    text: text,
+                    style: TextStyle(color: color),
+                  ),
+                  TextSpan(
+                    text: keyword,
+                    style: TextStyle(
+                      color: color ?? Colors.white.withValues(alpha: 0.85),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -892,21 +1357,46 @@ class _FeatureList extends StatelessWidget {
       children: [
         Text(
           t('featureShowcaseTitle'),
-          style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: isDark ? Colors.white : AppColors.navyText, height: 1.3),
+          style: TextStyle(
+            fontSize: 26,
+            fontWeight: FontWeight.w900,
+            color: isDark ? Colors.white : AppColors.navyText,
+            height: 1.3,
+          ),
         ),
         const SizedBox(height: 12),
         Text(
           t('featureShowcaseSubtitle'),
-          style: TextStyle(fontSize: 15, color: AppColors.grayMedium, height: 1.6),
+          style: TextStyle(
+            fontSize: 15,
+            color: AppColors.grayMedium,
+            height: 1.6,
+          ),
         ),
         const SizedBox(height: 24),
-        _FeatureItem(icon: Icons.play_circle_rounded, text: t('feature1'), color: AppColors.tealPrimary),
+        _FeatureItem(
+          icon: Icons.play_circle_rounded,
+          text: t('feature1'),
+          color: AppColors.tealPrimary,
+        ),
         const SizedBox(height: 12),
-        _FeatureItem(icon: Icons.code_rounded, text: t('feature2'), color: AppColors.peachStart),
+        _FeatureItem(
+          icon: Icons.code_rounded,
+          text: t('feature2'),
+          color: AppColors.peachStart,
+        ),
         const SizedBox(height: 12),
-        _FeatureItem(icon: Icons.devices_rounded, text: t('feature3'), color: AppColors.tealLight),
+        _FeatureItem(
+          icon: Icons.devices_rounded,
+          text: t('feature3'),
+          color: AppColors.tealLight,
+        ),
         const SizedBox(height: 12),
-        _FeatureItem(icon: Icons.quiz_rounded, text: t('feature4'), color: AppColors.goldPrimary),
+        _FeatureItem(
+          icon: Icons.quiz_rounded,
+          text: t('feature4'),
+          color: AppColors.goldPrimary,
+        ),
         const SizedBox(height: 24),
         // Stats row — 100% removed as requested
         Row(
@@ -925,7 +1415,11 @@ class _FeatureItem extends StatelessWidget {
   final IconData icon;
   final String text;
   final Color color;
-  const _FeatureItem({required this.icon, required this.text, required this.color});
+  const _FeatureItem({
+    required this.icon,
+    required this.text,
+    required this.color,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -940,7 +1434,12 @@ class _FeatureItem extends StatelessWidget {
           child: Icon(icon, color: color, size: 20),
         ),
         const SizedBox(width: 12),
-        Expanded(child: Text(text, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          ),
+        ),
       ],
     );
   }
@@ -961,9 +1460,19 @@ class _CompactStat extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Text(value, style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.tealPrimary, fontSize: 16)),
+          Text(
+            value,
+            style: const TextStyle(
+              fontWeight: FontWeight.w900,
+              color: AppColors.tealPrimary,
+              fontSize: 16,
+            ),
+          ),
           const SizedBox(height: 2),
-          Text(label, style: const TextStyle(fontSize: 10, color: AppColors.grayMedium)),
+          Text(
+            label,
+            style: const TextStyle(fontSize: 10, color: AppColors.grayMedium),
+          ),
         ],
       ),
     );
@@ -982,9 +1491,24 @@ class _WhyUsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final features = [
-      (Icons.handyman_rounded, t('whyUs1Title'), t('whyUs1Desc'), AppColors.tealPrimary),
-      (Icons.insights_rounded, t('whyUs2Title'), t('whyUs2Desc'), AppColors.peachStart),
-      (Icons.translate_rounded, t('whyUs3Title'), t('whyUs3Desc'), AppColors.tealLight),
+      (
+        Icons.handyman_rounded,
+        t('whyUs1Title'),
+        t('whyUs1Desc'),
+        AppColors.tealPrimary,
+      ),
+      (
+        Icons.insights_rounded,
+        t('whyUs2Title'),
+        t('whyUs2Desc'),
+        AppColors.peachStart,
+      ),
+      (
+        Icons.translate_rounded,
+        t('whyUs3Title'),
+        t('whyUs3Desc'),
+        AppColors.tealLight,
+      ),
     ];
     return Column(
       key: _SectionKeys.why,
@@ -992,12 +1516,17 @@ class _WhyUsSection extends StatelessWidget {
       children: [
         Text(
           t('whyUs'),
-          style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900, fontSize: 28),
+          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+            fontWeight: FontWeight.w900,
+            fontSize: 28,
+          ),
         ),
         const SizedBox(height: 32),
         LayoutBuilder(
           builder: (context, constraints) {
-            final itemWidth = isWide ? (constraints.maxWidth - 32) / 3 : constraints.maxWidth;
+            final itemWidth = isWide
+                ? (constraints.maxWidth - 32) / 3
+                : constraints.maxWidth;
             return Wrap(
               spacing: 16,
               runSpacing: 16,
@@ -1017,20 +1546,43 @@ class _WhyUsSection extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: Theme.of(context).colorScheme.surface,
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                          border: Border.all(
+                            color: Theme.of(context).colorScheme.outlineVariant,
+                          ),
                         ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            HoverIcon(icon: f.$1, color: f.$4, size: 24, bgColor: f.$4.withValues(alpha: 0.12)),
+                            HoverIcon(
+                              icon: f.$1,
+                              color: f.$4,
+                              size: 24,
+                              bgColor: f.$4.withValues(alpha: 0.12),
+                            ),
                             const SizedBox(width: 14),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(f.$2, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, fontSize: 16)),
+                                  Text(
+                                    f.$2,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 16,
+                                        ),
+                                  ),
                                   const SizedBox(height: 4),
-                                  Text(f.$3, style: const TextStyle(height: 1.6, color: AppColors.grayMedium, fontSize: 14)),
+                                  Text(
+                                    f.$3,
+                                    style: const TextStyle(
+                                      height: 1.6,
+                                      color: AppColors.grayMedium,
+                                      fontSize: 14,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -1076,53 +1628,72 @@ class _JoinBanner extends StatelessWidget {
       child: Container(
         key: _SectionKeys.join,
         width: double.infinity,
-        padding: EdgeInsets.symmetric(horizontal: isWide ? 48 : 28, vertical: 48),
+        padding: EdgeInsets.symmetric(
+          horizontal: isWide ? 48 : 28,
+          vertical: 48,
+        ),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
             begin: Alignment.centerLeft,
             end: Alignment.centerRight,
-            colors: [AppColors.tealDeep, AppColors.tealPrimary, AppColors.tealLight],
+            colors: [
+              AppColors.tealDeep,
+              AppColors.tealPrimary,
+              AppColors.tealLight,
+            ],
+          ),
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.tealPrimary.withValues(alpha: 0.3),
+              blurRadius: 24,
+              offset: const Offset(0, 8),
+            ),
+          ],
         ),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.tealPrimary.withValues(alpha: 0.3),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Text(
-            t('joinToday'),
-            style: const TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.w900,
-              color: Colors.white,
-              height: 1.3,
+        child: Column(
+          children: [
+            Text(
+              t('joinToday'),
+              style: const TextStyle(
+                fontSize: 28,
+                fontWeight: FontWeight.w900,
+                color: Colors.white,
+                height: 1.3,
+              ),
+              textAlign: TextAlign.center,
             ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 24),
-          FilledButton.icon(
-            onPressed: loggedIn && onEnter != null
-                ? onEnter
-                : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoginScreen())),
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: AppColors.tealDeep,
-              padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 18),
-              textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-              elevation: 4,
-              shadowColor: Colors.black.withValues(alpha: 0.15),
+            const SizedBox(height: 24),
+            FilledButton.icon(
+              onPressed: loggedIn && onEnter != null
+                  ? onEnter
+                  : () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const LoginScreen()),
+                    ),
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: AppColors.tealDeep,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 36,
+                  vertical: 18,
+                ),
+                textStyle: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
+                elevation: 4,
+                shadowColor: Colors.black.withValues(alpha: 0.15),
+              ),
+              icon: Icon(
+                loggedIn && isAdmin ? Icons.dashboard_rounded : Icons.login,
+              ),
+              label: Text(
+                loggedIn && isAdmin ? t('enterDashboard') : t('getStarted'),
+              ),
             ),
-            icon: Icon(loggedIn && isAdmin ? Icons.dashboard_rounded : Icons.login),
-            label: Text(loggedIn && isAdmin ? t('enterDashboard') : t('getStarted')),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
     );
   }
 }
@@ -1144,11 +1715,17 @@ class _Footer extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(t('privacy'), style: const TextStyle(color: AppColors.grayMedium, fontSize: 14)),
+            Text(
+              t('privacy'),
+              style: const TextStyle(color: AppColors.grayMedium, fontSize: 14),
+            ),
             const SizedBox(width: 16),
             const Text('•', style: TextStyle(color: AppColors.grayLight)),
             const SizedBox(width: 16),
-            Text(t('terms'), style: const TextStyle(color: AppColors.grayMedium, fontSize: 14)),
+            Text(
+              t('terms'),
+              style: const TextStyle(color: AppColors.grayMedium, fontSize: 14),
+            ),
           ],
         ),
         const SizedBox(height: 8),

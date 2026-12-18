@@ -48,5 +48,9 @@ assets/.env
 /android/app/debug
 /android/app/profile
 /android/app/release
+/android/build/
 
 .firebase/
+
+# Firebase Functions dependencies
+functions/node_modules/

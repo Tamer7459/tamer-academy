@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "com.tameracademy.tamer_academy"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -22,6 +22,7 @@ android {
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
+        compileSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }

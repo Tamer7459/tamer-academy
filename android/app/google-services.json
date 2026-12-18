@@ -1,4 +1,4 @@
-﻿{
+{
   "project_info": {
     "project_number": "873541306285",
     "project_id": "tamer-academy",
@@ -13,6 +13,22 @@
         }
       },
       "oauth_client": [
+        {
+          "client_id": "873541306285-24t2u7llfvaceb85umu8e7t461kelclr.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.tameracademy.tamer_academy",
+            "certificate_hash": "7daf95db376a12c1cbe31697071b4d567533911b"
+          }
+        },
+        {
+          "client_id": "873541306285-vup90qdkhjg9sehaov2mrvf399c54g4m.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.tameracademy.tamer_academy",
+            "certificate_hash": "1ce0d8ca58d7928f5da49bf0e3fccd2e55fbf2e7"
+          }
+        },
         {
           "client_id": "873541306285-2f79u5plbr91mgk6u2eia9vfg9gcpgsl.apps.googleusercontent.com",
           "client_type": 3

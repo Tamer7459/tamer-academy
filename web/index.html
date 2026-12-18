@@ -7,6 +7,7 @@
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="Tamer Academy - تعلم البرمجة باحتراف">
+  <meta name="format-detection" content="telephone=no, email=no, address=no, date=no">
 
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -22,9 +23,23 @@
     body {
       margin: 0;
       padding: 0;
-      background: #0B1120;
+      background: #0B0B0D;
       overflow: hidden;
     }
+    flt-glass-pane a,
+    flt-semantics-host a {
+      color: inherit !important;
+      text-decoration: none !important;
+      pointer-events: none !important;
+    }
+    flt-glass-pane *,
+    flt-semantics-host *,
+    flt-semantics * {
+      text-decoration: none !important;
+    }
+    * { -webkit-tap-highlight-color: transparent; }
+    ::-webkit-scrollbar { display: none; }
+    flt-glass-pane { -webkit-font-smoothing: antialiased; }
     #loading {
       position: fixed;
       top: 0; left: 0; right: 0; bottom: 0;
@@ -32,7 +47,7 @@
       justify-content: center;
       align-items: center;
       z-index: 99999;
-      background: #0B1120;
+      background: #0B0B0D;
       transition: opacity 0.4s ease;
     }
     #loading.fade-out {
@@ -85,7 +100,6 @@
     var _splashHidden = false;
     var _splashReady = false;
 
-    // Continuously force flt-glass-pane hidden until app is ready
     var _guard = setInterval(function() {
       if (_splashReady) { clearInterval(_guard); return; }
       var gp = document.querySelector('flt-glass-pane');
@@ -95,7 +109,6 @@
       }
     }, 5);
 
-    // MutationObserver: catch flt-glass-pane as soon as it's created
     var _obs = new MutationObserver(function(mutations) {
       if (_splashReady) return;
       for (var i = 0; i < mutations.length; i++) {
@@ -118,7 +131,6 @@
     });
     _obs.observe(document.documentElement, { childList: true, subtree: true });
 
-    // When Flutter first frame is ready, show the app and remove our splash
     window.addEventListener('flutter-first-frame', function () {
       _splashReady = true;
       clearInterval(_guard);
@@ -137,7 +149,6 @@
       }
     });
 
-    // Safety fallback after 12 seconds
     setTimeout(function() {
       if (!_splashReady) {
         _splashReady = true;

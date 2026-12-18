@@ -5,6 +5,8 @@ import '../../core/app_localizations.dart';
 import '../../core/app_theme.dart';
 import '../../data/track1_seed.dart';
 import '../../data/track2_seed.dart';
+import '../../data/track3_seed.dart';
+import '../../data/web_courses_seed.dart';
 import '../../models/app_user.dart';
 import '../../models/course.dart';
 import '../../models/lesson.dart';
@@ -40,6 +42,7 @@ class LessonsManageScreen extends StatelessWidget {
           }
           final hasT1 = lessons.any((l) => l.id.contains('_t1_'));
           final hasT2 = lessons.any((l) => l.id.contains('_t2_'));
+          final hasT3 = lessons.any((l) => l.id.contains('_t3_'));
           final isFlutterCourse = course.title.ar.contains('موبايل') || course.title.en.toLowerCase().contains('mobile') || course.title.en.toLowerCase().contains('flutter') || course.track.toLowerCase().contains('mobile');
           if (lessons.isEmpty) {
             return Center(
@@ -67,6 +70,24 @@ class LessonsManageScreen extends StatelessWidget {
                       style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14)),
                     ),
                     const SizedBox(height: 10),
+                    FilledButton.icon(
+                      onPressed: () => _seedTrack3(context),
+                      icon: const Icon(Icons.rocket_launch_rounded),
+                      label: const Text('تثبيت Track 3: Advanced Flutter (7 دروس)'),
+                      style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14)),
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => LessonEditScreen(course: course, order: 0),
+                        ),
+                      ),
+                      icon: const Icon(Icons.edit_note_rounded),
+                      label: const Text('إضافة درس يدوي'),
+                      style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14)),
+                    ),
+                    const SizedBox(height: 10),
                     Text(
                       'اختر المسار المطلوب. يمكنك تثبيت كليهما بالتتابع.',
                       textAlign: TextAlign.center,
@@ -78,8 +99,27 @@ class LessonsManageScreen extends StatelessWidget {
             );
           }
           final showTrack2Banner = hasT1 && !hasT2 && isFlutterCourse;
+          final showTrack3Banner = !hasT3;
           return Column(
             children: [
+              if (lessons.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Card(
+                    color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.08),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          Icon(Icons.update_rounded, color: Theme.of(context).colorScheme.secondary),
+                          const SizedBox(width: 10),
+                          Expanded(child: Text('تحديث الدروس: سيقوم بدمج أي محتوى جديد (أسئلة، تمارين) دون حذف البيانات الموجودة', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13))),
+                          FilledButton.tonal(onPressed: () => _refreshLessons(context), child: const Text('تحديث')),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               if (showTrack2Banner)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -98,6 +138,40 @@ class LessonsManageScreen extends StatelessWidget {
                     ),
                   ),
                 ),
+              if (showTrack3Banner)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Card(
+                    color: Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.08),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          Icon(Icons.rocket_launch_rounded, color: Theme.of(context).colorScheme.tertiary),
+                          const SizedBox(width: 10),
+                          Expanded(child: Text('Track 3: Advanced Flutter — 7 دروس متقدمة (Navigation, State, Animations, Responsive, Storage, APIs, Native)', style: TextStyle(fontWeight: FontWeight.w700))),
+                          FilledButton(onPressed: () => _seedTrack3(context), child: const Text('تثبيت Track 3')),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => LessonEditScreen(course: course, order: lessons.length),
+                      ),
+                    ),
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('إضافة درس يدوي'),
+                    style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                  ),
+                ),
+              ),
               Expanded(
                 child: ReorderableListView.builder(
             padding: const EdgeInsets.all(16),
@@ -247,6 +321,113 @@ class LessonsManageScreen extends StatelessWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${t('unknownError')}: $e'), behavior: SnackBarBehavior.floating));
       }
+    }
+  }
+
+  Future<void> _seedTrack3(BuildContext context) async {
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations)!;
+    final t = l10n.t;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('تثبيت Track 3؟'),
+        content: const Text('سيتم إنشاء 7 دروس: Navigation & Routing, State Administration, Animations, Adaptive & Responsive UI, Caching & Local Storage, REST & HTTP APIs, Native & Platform Features. هل أنت متأكد؟'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(d).pop(false), child: Text(t('cancel'))),
+          FilledButton(onPressed: () => Navigator.of(d).pop(true), child: Text(t('confirm'))),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('جاري تثبيت دروس Track 3...'), behavior: SnackBarBehavior.floating));
+    try {
+      final db = context.read<DatabaseService>();
+      final lessons = buildTrack3Lessons(course.id);
+      for (final l in lessons) {
+        // ignore: use_build_context_synchronously
+        await db.saveLesson(l);
+      }
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تمت إضافة 7 دروس Track 3 بنجاح ✓'), behavior: SnackBarBehavior.floating));
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${t('unknownError')}: $e'), behavior: SnackBarBehavior.floating));
+      }
+    }
+  }
+
+  Future<void> _refreshLessons(BuildContext context) async {
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations)!;
+    final t = l10n.t;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('تحديث الدروس؟'),
+        content: const Text('سيتم إعادة حفظ جميع الدروس من الملفات المحدثة. لن تُحذف أي بيانات موجودة، فقط يتم دمج المحتوى الجديد (أسئلة، تمارين، تعديلات).'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(d).pop(false), child: Text(t('cancel'))),
+          FilledButton(onPressed: () => Navigator.of(d).pop(true), child: Text(t('confirm'))),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('جاري تحديث الدروس...'), behavior: SnackBarBehavior.floating));
+    try {
+      final db = context.read<DatabaseService>();
+      final webLessons = _seedWebLessonsFor(course.id);
+      // كورس ويب معروف → حدّث دروس الويب فقط (حتى لا تتلوث بدروس الموبايل).
+      // كورس ويب مخصص بلا بذور → لا شيء نحدّثه (نحميه من دروس الموبايل).
+      // غير ذلك → دروس المسارات كما قبل.
+      final isWebCourse = webLessons.isNotEmpty || course.track == 'web';
+      final allLessons = <Lesson>[
+        if (!isWebCourse) ...buildTrack1Lessons(course.id),
+        if (!isWebCourse) ...buildTrack2Lessons(course.id),
+        if (!isWebCourse) ...buildTrack3Lessons(course.id),
+        ...webLessons,
+      ];
+      if (allLessons.isEmpty) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('لا يوجد محتوى جاهز لهذه الدورة — أضف الدروس يدوياً'), behavior: SnackBarBehavior.floating));
+        }
+        return;
+      }
+      int updated = 0;
+      for (final l in allLessons) {
+        await db.saveLesson(l);
+        updated++;
+      }
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تم تحديث $updated درس بنجاح ✓'), behavior: SnackBarBehavior.floating));
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${t('unknownError')}: $e'), behavior: SnackBarBehavior.floating));
+      }
+    }
+  }
+
+  /// دروس البذور الجاهزة لكورسات الويب حسب معرف الكورس.
+  List<Lesson> _seedWebLessonsFor(String courseId) {
+    switch (courseId) {
+      case 'cours_html_2025':
+        return buildHtmlLessons(courseId);
+      case 'cours_css_2025':
+        return buildCssLessons(courseId);
+      case 'cours_bootstrap_2025':
+        return buildBootstrapLessons(courseId);
+      case 'cours_tailwind_2025':
+        return buildTailwindLessons(courseId);
+      case 'cours_js_2025':
+        return buildJsLessons(courseId);
+      case 'cours_git_2025':
+        return buildGitLessons(courseId);
+      case 'cours_react_2025':
+        return buildReactLessons(courseId);
+      default:
+        return [];
     }
   }
 

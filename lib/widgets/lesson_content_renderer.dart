@@ -1,4 +1,5 @@
 // ignore_for_file: unused_import
+import 'dart:convert';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
@@ -15,6 +16,8 @@ import 'package:highlight/languages/java.dart';
 import 'package:highlight/languages/kotlin.dart';
 import 'package:highlight/languages/swift.dart';
 
+import 'lesson_remote_image.dart' as remote_image;
+
 class CodeBlock {
   final String language;
   final String code;
@@ -22,6 +25,38 @@ class CodeBlock {
 }
 
 class LessonContentRenderer extends StatelessWidget {
+  static final RegExp _markdownImageRegex = RegExp(
+    r'!\[((?:\\.|[^\]])*)\]\(\s*([^\s)]+)(?:\s+["\x27](.*?)["\x27])?\s*\)',
+  );
+  static final RegExp _splitOpenAiImageRegex = RegExp(
+    r'https://images\.openai\.com/static-rsc-4/([A-Za-z0-9_-]+)-!?\[((?:\\.|[^\]])*)\]\(\s*([A-Za-z0-9_-]+(?:\?[^)\s]*)?)\s*\)',
+    caseSensitive: false,
+  );
+  static final RegExp _urlThenImageAltRegex = RegExp(
+    r'\((https?://[^\s)]+)\)\[((?:\\.|[^\]])*)\]',
+    caseSensitive: false,
+  );
+  static final RegExp _openAiImageUrlRegex = RegExp(
+    r'https?://images\.openai\.com/[^\s)\]]+',
+    caseSensitive: false,
+  );
+  static final RegExp _imageCaptionRegex = RegExp(r'\[((?:\\.|[^\]])*)\]');
+
+  @visibleForTesting
+  static String normalizeOpenAiImageMarkup(String content) {
+    final splitReferencesNormalized = content.replaceAllMapped(_splitOpenAiImageRegex, (match) {
+      final alt = match.group(2) ?? '';
+      final imageIdSuffix = match.group(3) ?? '';
+      final imageUrl = 'https://images.openai.com/static-rsc-4/${match.group(1)}-$imageIdSuffix';
+      return '![$alt]($imageUrl)';
+    });
+    return splitReferencesNormalized.replaceAllMapped(_urlThenImageAltRegex, (match) {
+      final url = match.group(1)!;
+      if (!_isDirectImageUrl(url)) return match.group(0)!;
+      return '![${match.group(2) ?? ''}]($url)';
+    });
+  }
+
   final String content;
   final String lang;
   final double fontSize;
@@ -63,10 +98,47 @@ class LessonContentRenderer extends StatelessWidget {
     return blocks;
   }
 
-  static bool isImageUrl(String text) {
-    final clean = text.replaceAll('\u200B', '').trim();
-    return RegExp(r'^https?:\/\/\S+\.(png|jpe?g|gif|webp|bmp|svg)(\?\S*)?$', caseSensitive: false).hasMatch(clean);
+  static bool _isDirectImageUrl(String raw) {
+    final s = raw.trim().replaceAll('\u200B', '');
+    if (!s.startsWith('http://') && !s.startsWith('https://') && !s.startsWith('data:image/')) {
+      return false;
+    }
+    if (s.contains(' ') || s.contains('\n') || s.contains('\t')) {
+      return false;
+    }
+    if (s.startsWith('data:image/')) return true;
+
+    final lower = s.toLowerCase();
+    final uri = Uri.tryParse(s);
+    final path = (uri != null && uri.path.isNotEmpty) ? uri.path.toLowerCase() : lower;
+
+    const imageExtensions = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp', '.ico', '.avif'];
+    for (final ext in imageExtensions) {
+      if (path.endsWith(ext) || lower.contains('$ext?') || lower.contains('$ext#')) {
+        return true;
+      }
+    }
+
+    if (lower.contains('cloudinary.com') ||
+        // OpenAI-hosted lesson illustrations use signed URLs without a file extension.
+        lower.contains('images.openai.com') ||
+        lower.contains('images.unsplash.com') ||
+        lower.contains('imgur.com') ||
+        lower.contains('postimg.cc') ||
+        lower.contains('postimages.org') ||
+        lower.contains('gyazo.com') ||
+        lower.contains('prnt.sc') ||
+        lower.contains('/image/upload/') ||
+        lower.contains('/images/') ||
+        lower.contains('/img/') ||
+        lower.contains('/photos/')) {
+      return true;
+    }
+    return false;
   }
+
+  @visibleForTesting
+  static bool isImageUrl(String text) => _isDirectImageUrl(text);
 
   Future<void> _openLink(BuildContext context, String rawUrl) async {
     final url = rawUrl.replaceAll('\u200B', '').trim();
@@ -91,9 +163,19 @@ class LessonContentRenderer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    // Break very long words (no spaces) to prevent overflow — e.g. "dddd..." test content
-    final brokenContent = content.replaceAllMapped(RegExp(r'\S{30,}'), (m) {
+    final normalizedContent = normalizeOpenAiImageMarkup(content);
+    // Break very long words (no spaces) to prevent overflow — but DO NOT break URLs or image tags!
+    final brokenContent = normalizedContent.replaceAllMapped(RegExp(r'\S{30,}'), (m) {
       final word = m.group(0)!;
+      if (word.startsWith('http://') ||
+          word.startsWith('https://') ||
+          word.startsWith('data:') ||
+          word.contains('://') ||
+          word.contains('http') ||
+          word.startsWith('![') ||
+          word.startsWith('<img')) {
+        return word;
+      }
       final buffer = StringBuffer();
       for (int i = 0; i < word.length; i++) {
         buffer.write(word[i]);
@@ -101,6 +183,7 @@ class LessonContentRenderer extends StatelessWidget {
       }
       return buffer.toString();
     });
+
     final lines = brokenContent.split('\n');
     final children = <Widget>[];
     var i = 0;
@@ -124,11 +207,14 @@ class LessonContentRenderer extends StatelessWidget {
 
     while (i < lines.length) {
       final line = lines[i];
+      final trimmed = line.trim();
+      final cleanLine = trimmed.replaceAll('\u200B', '');
 
-      final codeMatch = RegExp(r'^```').hasMatch(line.trim());
+      // ── Code Block: ```lang ... ``` ──
+      final codeMatch = RegExp(r'^```').hasMatch(trimmed);
       if (codeMatch) {
         flushLists();
-        final langMatch = RegExp(r'^```([\w+#-]*)').firstMatch(line.trim());
+        final langMatch = RegExp(r'^```([\w+#-]*)').firstMatch(trimmed);
         final lang = (langMatch?.group(1) ?? '').trim().isEmpty ? 'text' : langMatch!.group(1)!.trim();
         final codeLines = <String>[];
         i++;
@@ -141,7 +227,7 @@ class LessonContentRenderer extends StatelessWidget {
         continue;
       }
 
-      // ── Markdown Table: | a | b | + |---|---|
+      // ── Markdown Table: | a | b | + |---|---| ──
       String clean(String s) => s.replaceAll('\u200B', '');
       if (clean(line).trim().startsWith('|') && i + 1 < lines.length && RegExp(r'^\s*\|?(\s*:?-+:?\s*\|)+\s*$').hasMatch(clean(lines[i + 1]))) {
         flushLists();
@@ -164,6 +250,48 @@ class LessonContentRenderer extends StatelessWidget {
         continue;
       }
 
+      // ── Direct Image URL on its own line ──
+      if (_isDirectImageUrl(cleanLine)) {
+        flushLists();
+        children.add(_buildImage(context, cleanLine));
+        i++;
+        continue;
+      }
+
+      // ── Standalone HTML <img> tag ──
+      final htmlImgMatch = RegExp(r'^\s*<img\s+([^>]+)>\s*$', caseSensitive: false).firstMatch(cleanLine);
+      if (htmlImgMatch != null) {
+        flushLists();
+        final attrs = htmlImgMatch.group(1)!;
+        final srcMatch = RegExp(r'src=["\x27]([^"\x27]+)["\x27]', caseSensitive: false).firstMatch(attrs);
+        final altMatch = RegExp(r'alt=["\x27]([^"\x27]*)["\x27]', caseSensitive: false).firstMatch(attrs);
+        if (srcMatch != null) {
+          children.add(_buildImage(context, srcMatch.group(1)!, alt: altMatch?.group(1)));
+          i++;
+          continue;
+        }
+      }
+
+      // ── Standalone Markdown Image: ![alt](url "title") ──
+      final mdImgStandaloneMatch = RegExp(r'^\s*!\[((?:\\.|[^\]])*)\]\(\s*([^\s)]+)(?:\s+["\x27](.*?)["\x27])?\s*\)\s*$').firstMatch(cleanLine);
+      if (mdImgStandaloneMatch != null) {
+        flushLists();
+        final alt = _unescapeMarkdownAlt(mdImgStandaloneMatch.group(1));
+        final url = mdImgStandaloneMatch.group(2)!;
+        children.add(_buildImage(context, url, alt: alt));
+        i++;
+        continue;
+      }
+
+      // ── Inline Markdown Image(s) mixed with text ──
+      if (_markdownImageRegex.hasMatch(line)) {
+        flushLists();
+        children.addAll(_buildMixedLineWithImages(context, line));
+        i++;
+        continue;
+      }
+
+      // ── Headings: #, ##, ###, ... ──
       if (RegExp(r'^#{1,6}\s').hasMatch(line)) {
         flushLists();
         final level = RegExp(r'^#+').firstMatch(line)!.group(0)!.length;
@@ -184,6 +312,7 @@ class LessonContentRenderer extends StatelessWidget {
         continue;
       }
 
+      // ── Blockquote: > text ──
       if (RegExp(r'^>\s').hasMatch(line)) {
         flushLists();
         final text = line.replaceFirst(RegExp(r'^>\s*'), '');
@@ -208,34 +337,33 @@ class LessonContentRenderer extends StatelessWidget {
         continue;
       }
 
+      // ── Bullet List: - item, * item, + item ──
       if (RegExp(r'^[-*+]\s').hasMatch(line)) {
-        flushLists();
+        if (inNumberedList) flushLists();
         inList = true;
         listItems.add(line.replaceFirst(RegExp(r'^[-*+]\s*'), ''));
         i++;
         continue;
       }
 
+      // ── Numbered List: 1. item, 1) item ──
       if (RegExp(r'^\d+[.)]\s').hasMatch(line)) {
-        flushLists();
+        if (inList) flushLists();
         inNumberedList = true;
         numberedItems.add(line.replaceFirst(RegExp(r'^\d+[.)]\s*'), ''));
         i++;
         continue;
       }
 
-      // ── Images: ![alt](url) or a bare image URL on its own line
-      final noBreak = clean(line).trim();
-      final imgMd = RegExp(r'^!\[([^\]]*)\]\(([^)\s]+)\)').firstMatch(noBreak);
-      if (imgMd != null || isImageUrl(noBreak)) {
+      final openAiImages = _buildOpenAiImageReferences(context, cleanLine);
+      if (openAiImages != null) {
         flushLists();
-        final imgUrl = (imgMd != null ? imgMd.group(2)! : noBreak).trim();
-        final alt = (imgMd?.group(1) ?? '').trim();
-        children.add(_buildImage(context, imgUrl, alt));
+        children.addAll(openAiImages);
         i++;
         continue;
       }
 
+      // ── Empty Line ──
       if (line.trim().isEmpty) {
         flushLists();
         children.add(const SizedBox(height: 8));
@@ -243,6 +371,7 @@ class LessonContentRenderer extends StatelessWidget {
         continue;
       }
 
+      // ── Standard Paragraph ──
       flushLists();
       children.add(Padding(
         padding: const EdgeInsets.only(bottom: 10),
@@ -260,6 +389,65 @@ class LessonContentRenderer extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: children,
     );
+  }
+
+  List<Widget> _buildMixedLineWithImages(BuildContext context, String line) {
+    final widgets = <Widget>[];
+    final matches = _markdownImageRegex.allMatches(line).toList();
+    var lastEnd = 0;
+
+    for (final m in matches) {
+      if (m.start > lastEnd) {
+        final text = line.substring(lastEnd, m.start).trim();
+        if (text.isNotEmpty) {
+          widgets.add(Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: _RichText(
+              text: text,
+              style: TextStyle(fontSize: fontSize, height: 1.8),
+              onLinkTap: (url) => _openLink(context, url),
+            ),
+          ));
+        }
+      }
+      final alt = _unescapeMarkdownAlt(m.group(1));
+      final url = m.group(2)!;
+      widgets.add(_buildImage(context, url, alt: alt));
+      lastEnd = m.end;
+    }
+
+    if (lastEnd < line.length) {
+      final text = line.substring(lastEnd).trim();
+      if (text.isNotEmpty) {
+        widgets.add(Padding(
+          padding: const EdgeInsets.only(top: 6, bottom: 6),
+          child: _RichText(
+            text: text,
+            style: TextStyle(fontSize: fontSize, height: 1.8),
+            onLinkTap: (url) => _openLink(context, url),
+          ),
+        ));
+      }
+    }
+    return widgets;
+  }
+
+  String? _unescapeMarkdownAlt(String? alt) {
+    return alt?.replaceAll(r'\[', '[').replaceAll(r'\]', ']');
+  }
+
+  List<Widget>? _buildOpenAiImageReferences(BuildContext context, String rawText) {
+    final matches = _openAiImageUrlRegex.allMatches(rawText).toList();
+    if (matches.isEmpty) return null;
+
+    return matches.map((match) {
+      final afterUrl = rawText.substring(match.end);
+      final beforeUrl = rawText.substring(0, match.start);
+      final captionMatch = _imageCaptionRegex.firstMatch(afterUrl) ??
+          _imageCaptionRegex.firstMatch(beforeUrl);
+      final caption = _unescapeMarkdownAlt(captionMatch?.group(1));
+      return _buildImage(context, match.group(0)!, alt: caption);
+    }).toList();
   }
 
   Widget _buildList(BuildContext context, List<String> items, {required bool numbered}) {
@@ -283,17 +471,247 @@ class LessonContentRenderer extends StatelessWidget {
                     ),
                   ),
                 ),
-                Expanded(
-                    child: _RichText(
-                      text: items[idx],
-                      style: TextStyle(fontSize: fontSize, height: 1.7),
-                      onLinkTap: (url) => _openLink(context, url),
-                    )),
+                Expanded(child: _buildListItemContent(context, items[idx])),
               ],
             ),
           );
         }),
       ),
+    );
+  }
+
+  Widget _buildListItemContent(BuildContext context, String rawText) {
+    final trimmed = rawText.trim();
+    final clean = trimmed.replaceAll('\u200B', '');
+    if (_isDirectImageUrl(clean)) {
+      return _buildImage(context, clean);
+    }
+    if (_markdownImageRegex.hasMatch(rawText)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: _buildMixedLineWithImages(context, rawText),
+      );
+    }
+    final openAiImages = _buildOpenAiImageReferences(context, rawText);
+    if (openAiImages != null) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: openAiImages);
+    }
+    return _RichText(
+      text: rawText,
+      style: TextStyle(fontSize: fontSize, height: 1.7),
+      onLinkTap: (url) => _openLink(context, url),
+    );
+  }
+
+  Widget _buildImage(BuildContext context, String rawUrl, {String? alt}) {
+    final cleanUrl = rawUrl.replaceAll('\u200B', '').trim();
+    if (cleanUrl.isEmpty) return const SizedBox.shrink();
+
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cleanAlt = (alt != null && alt.trim().isNotEmpty) ? alt.trim() : null;
+
+    Widget imageWidget;
+    if (cleanUrl.startsWith('data:image/')) {
+      try {
+        final commaIdx = cleanUrl.indexOf(',');
+        final base64Str = commaIdx != -1 ? cleanUrl.substring(commaIdx + 1) : cleanUrl;
+        final bytes = base64Decode(base64Str);
+        imageWidget = Image.memory(
+          bytes,
+          fit: BoxFit.contain,
+          errorBuilder: (ctx, err, stack) => _buildImageError(context, cleanUrl, cleanAlt),
+        );
+      } catch (_) {
+        imageWidget = _buildImageError(context, cleanUrl, cleanAlt);
+      }
+    } else {
+      imageWidget = remote_image.buildLessonRemoteImage(
+        cleanUrl,
+        alt: cleanAlt,
+        errorBuilder: () => _buildImageError(context, cleanUrl, cleanAlt),
+      );
+    }
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              onTap: () => _showFullScreenImage(context, cleanUrl, cleanAlt),
+              child: Stack(
+                alignment: Alignment.topRight,
+                children: [
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 520),
+                    child: Center(child: imageWidget),
+                  ),
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.65),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.zoom_in_rounded, size: 14, color: Colors.white),
+                          SizedBox(width: 4),
+                          Text(
+                            'تكبير',
+                            style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (cleanAlt != null)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFEEF2F6),
+                border: Border(
+                  top: BorderSide(
+                    color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
+                  ),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.image_outlined,
+                    size: 14,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      cleanAlt,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.8),
+                      ),
+                      textAlign: TextAlign.start,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildImageError(BuildContext context, String url, String? alt) {
+    final theme = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      alignment: Alignment.center,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.broken_image_rounded, size: 40, color: theme.colorScheme.error.withValues(alpha: 0.7)),
+          const SizedBox(height: 8),
+          Text(
+            'تعذر تحميل الصورة',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: theme.colorScheme.error),
+          ),
+          if (alt != null && alt.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              alt,
+              style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),
+              textAlign: TextAlign.center,
+            ),
+          ],
+          const SizedBox(height: 8),
+          InkWell(
+            onTap: () => _copy(context, url),
+            borderRadius: BorderRadius.circular(6),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.copy_rounded, size: 14, color: theme.colorScheme.primary),
+                  const SizedBox(width: 6),
+                  Text(
+                    'نسخ رابط الصورة',
+                    style: TextStyle(fontSize: 11, color: theme.colorScheme.primary, fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showFullScreenImage(BuildContext context, String url, String? alt) {
+    showDialog(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.9),
+      builder: (dialogCtx) {
+        Widget imgWidget;
+        if (url.startsWith('data:image/')) {
+          final commaIdx = url.indexOf(',');
+          final base64Str = commaIdx != -1 ? url.substring(commaIdx + 1) : url;
+          imgWidget = Image.memory(base64Decode(base64Str), fit: BoxFit.contain);
+        } else {
+          imgWidget = Image.network(url, fit: BoxFit.contain);
+        }
+
+        return Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: AppBar(
+            backgroundColor: Colors.black.withValues(alpha: 0.6),
+            foregroundColor: Colors.white,
+            elevation: 0,
+            title: Text(alt ?? 'عرض الصورة', style: const TextStyle(fontSize: 16, color: Colors.white)),
+            leading: IconButton(
+              icon: const Icon(Icons.close_rounded, color: Colors.white),
+              onPressed: () => Navigator.of(dialogCtx).pop(),
+            ),
+          ),
+          body: Center(
+            child: InteractiveViewer(
+              minScale: 0.5,
+              maxScale: 5.0,
+              child: imgWidget,
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -358,106 +776,6 @@ class LessonContentRenderer extends StatelessWidget {
     );
   }
 
-  Widget _buildImage(BuildContext context, String url, String alt) {
-    final theme = Theme.of(context);
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.symmetric(vertical: 10),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4)),
-        color: theme.colorScheme.surface,
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          GestureDetector(
-            onTap: () => _showFullImage(context, url),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 380),
-              child: Image.network(
-                url,
-                fit: BoxFit.contain,
-                width: double.infinity,
-                loadingBuilder: (ctx, child, progress) {
-                  if (progress == null) return child;
-                  return SizedBox(
-                    height: 200,
-                    child: Center(
-                      child: CircularProgressIndicator(
-                        value: progress.expectedTotalBytes != null
-                            ? progress.cumulativeBytesLoaded / progress.expectedTotalBytes!
-                            : null,
-                      ),
-                    ),
-                  );
-                },
-                errorBuilder: (ctx, err, stack) => Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.broken_image_outlined, size: 40, color: theme.colorScheme.error),
-                      const SizedBox(height: 8),
-                      Text(
-                        url,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12, color: theme.colorScheme.error),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          if (alt.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
-              child: Text(
-                alt,
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  void _showFullImage(BuildContext context, String url) {
-    showDialog(
-      context: context,
-      builder: (_) => Dialog(
-        backgroundColor: Colors.transparent,
-        insetPadding: const EdgeInsets.all(12),
-        child: Stack(
-          children: [
-            Center(
-              child: InteractiveViewer(
-                child: Image.network(
-                  url,
-                  fit: BoxFit.contain,
-                  errorBuilder: (ctx, err, stack) =>
-                      const Icon(Icons.broken_image_outlined, size: 48, color: Colors.white),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 4,
-              right: 4,
-              child: IconButton(
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close_rounded, color: Colors.white),
-                style: IconButton.styleFrom(backgroundColor: Colors.black54),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildCodeBlock(BuildContext context, String language, String code) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
@@ -474,52 +792,54 @@ class LessonContentRenderer extends StatelessWidget {
         border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4)),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            color: theme.colorScheme.primary.withValues(alpha: 0.12),
-            child: Row(
-              children: [
-                Icon(Icons.code, size: 16, color: theme.colorScheme.primary),
-                const SizedBox(width: 8),
-                Text(
-                  language.isEmpty ? 'code' : language,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: theme.colorScheme.primary,
-                    fontFamily: 'monospace',
+      child: Directionality(
+        // الكود البرمجي يظهر دائمًا من اليسار لليمين (LTR) حتى في نسخة العربية
+        textDirection: TextDirection.ltr,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              color: theme.colorScheme.primary.withValues(alpha: 0.12),
+              child: Row(
+                children: [
+                  Icon(Icons.code, size: 16, color: theme.colorScheme.primary),
+                  const SizedBox(width: 8),
+                  Text(
+                    language.isEmpty ? 'code' : language,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: theme.colorScheme.primary,
+                      fontFamily: 'monospace',
+                    ),
                   ),
-                ),
-                const Spacer(),
-                InkWell(
-                  onTap: () => _copy(context, code),
-                  borderRadius: BorderRadius.circular(6),
-                  child: const Padding(
-                    padding: EdgeInsets.all(4),
-                    child: Icon(Icons.copy_rounded, size: 16),
+                  const Spacer(),
+                  InkWell(
+                    onTap: () => _copy(context, code),
+                    borderRadius: BorderRadius.circular(6),
+                    child: const Padding(
+                      padding: EdgeInsets.all(4),
+                      child: Icon(Icons.copy_rounded, size: 16),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          SelectionArea(
-            child: SingleChildScrollView(
+            SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.all(14),
               child: HighlightView(
-                code,
-                language: highlightLang,
-                theme: _highlightTheme(langTheme),
-                padding: EdgeInsets.zero,
-                textStyle: const TextStyle(fontFamily: 'monospace', fontSize: 14, height: 1.6),
-              ),
+                  code,
+                  language: highlightLang,
+                  theme: _highlightTheme(langTheme),
+                  padding: EdgeInsets.zero,
+                  textStyle: const TextStyle(fontFamily: 'monospace', fontSize: 14, height: 1.6),
+                ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -532,9 +852,9 @@ class LessonContentRenderer extends StatelessWidget {
   void _copy(BuildContext context, String text) {
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('Copied'),
-        duration: const Duration(seconds: 1),
+      const SnackBar(
+        content: Text('Copied'),
+        duration: Duration(seconds: 1),
         behavior: SnackBarBehavior.floating,
       ),
     );

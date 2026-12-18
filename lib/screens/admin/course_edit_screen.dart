@@ -40,7 +40,7 @@ class _CourseEditScreenState extends State<CourseEditScreen> {
   late final _imageWidthCtrl = TextEditingController(text: widget.course?.imageWidth != null && widget.course!.imageWidth > 0 ? widget.course!.imageWidth.toStringAsFixed(0) : '');
   late final _imageHeightCtrl = TextEditingController(text: widget.course?.imageHeight != null && widget.course!.imageHeight > 0 ? widget.course!.imageHeight.toStringAsFixed(0) : '');
 
-  late String _track = widget.course?.track ?? 'web';
+  late String _track;
   late String _level = widget.course?.level ?? 'beginner';
   late bool _published = widget.course?.published ?? true;
   late int _colorSeed = widget.course?.colorSeed ?? 0;
@@ -63,6 +63,16 @@ class _CourseEditScreenState extends State<CourseEditScreen> {
   @override
   void initState() {
     super.initState();
+    final rawTrack = widget.course?.track ?? 'web';
+    if (rawTrack == '1787326651194000') {
+      _track = 'web';
+    } else if (rawTrack == '1787327901334000') {
+      _track = 'mobile';
+    } else if (rawTrack == '1794165775204000') {
+      _track = 'ai_automation';
+    } else {
+      _track = rawTrack;
+    }
     _imageUrl = widget.course?.imageUrl ?? '';
     _imageFit = widget.course?.imageFit ?? 'cover';
     _previewW = widget.course?.imageWidth ?? 0;
@@ -567,71 +577,91 @@ class _CourseEditScreenState extends State<CourseEditScreen> {
                 Expanded(
                   child: StreamBuilder<List<Track>>(
                     stream: context.read<DatabaseService>().tracksStream(),
-                    builder: (context, snapshot) {
-                      final tracks = snapshot.data ?? [];
-                      
+                    builder: (context, snap) {
+                      final lang = Localizations.of<AppLocalizations>(context, AppLocalizations)!.languageCode;
+                      final dbTracks = snap.data ?? [];
+
                       WidgetsBinding.instance.addPostFrameCallback((_) async {
-                        final db = context.read<DatabaseService>();
-                        final hasAi = tracks.any((tr) => tr.id == 'ai_automation' || tr.name.ar.contains('أتمتة'));
-                        if (!hasAi && tracks.isNotEmpty) {
+                        if (!context.mounted) return;
+                        final hasAi = dbTracks.any(
+                          (tr) =>
+                              tr.id == 'ai_automation' ||
+                              tr.name.ar.contains('أتمتة'),
+                        );
+                        if (!hasAi && dbTracks.isNotEmpty) {
                           try {
-                            final aiTrack = Track(
-                              id: 'ai_automation',
-                              name: const LocalizedText(ar: 'أتمتة الذكاء الاصطناعي', en: 'AI Automation', fr: 'Automatisation IA'),
-                              description: const LocalizedText(ar: 'تعلم بناء وكلاء الذكاء الاصطناعي والأتمتة', en: 'Build AI agents and automation workflows', fr: 'Créer des agents IA'),
-                              tags: const LocalizedText(ar: 'AI, Python, LLMs, Automation', en: 'AI, Python, LLMs, Automation', fr: 'IA, Python, LLMs, Automation'),
-                              icon: 'memory_rounded',
-                              color: 0xFF8B5CF6,
-                              order: 3,
-                              published: true,
-                            );
-                            await db.saveTrack(aiTrack);
+                            await context.read<DatabaseService>().saveTrack(
+                                  Track(
+                                    id: 'ai_automation',
+                                    name: const LocalizedText(
+                                      ar: 'أتمتة الذكاء الاصطناعي',
+                                      en: 'AI Automation',
+                                      fr: 'Automatisation IA',
+                                    ),
+                                    description: const LocalizedText(
+                                      ar: 'تعلم بناء وكلاء الذكاء الاصطناعي والأتمتة',
+                                      en: 'Build AI agents and automation workflows',
+                                      fr: 'Créer des agents IA',
+                                    ),
+                                    tags: const LocalizedText(
+                                      ar: 'AI, Python, LLMs, Automation',
+                                      en: 'AI, Python, LLMs, Automation',
+                                      fr: 'IA, Python, LLMs, Automation',
+                                    ),
+                                    icon: 'memory_rounded',
+                                    color: 0xFF8B5CF6,
+                                    order: 3,
+                                    published: true,
+                                  ),
+                                );
                           } catch (_) {}
                         }
                       });
 
-                      final defaultTracks = [
-                        Track(
-                          id: 'web',
-                          name: const LocalizedText(ar: 'تطوير الويب', en: 'Web Development', fr: 'Développement Web'),
-                          description: const LocalizedText(ar: '', en: '', fr: ''),
-                          tags: const LocalizedText(ar: '', en: '', fr: ''),
-                        ),
-                        Track(
-                          id: 'mobile',
-                          name: const LocalizedText(ar: 'تطوير الموبايل', en: 'Mobile Development', fr: 'Développement Mobile'),
-                          description: const LocalizedText(ar: '', en: '', fr: ''),
-                          tags: const LocalizedText(ar: '', en: '', fr: ''),
-                        ),
-                        Track(
-                          id: 'ai_automation',
-                          name: const LocalizedText(ar: 'أتمتة الذكاء الاصطناعي', en: 'AI Automation', fr: 'Automatisation IA'),
-                          description: const LocalizedText(ar: '', en: '', fr: ''),
-                          tags: const LocalizedText(ar: '', en: '', fr: ''),
-                        ),
-                      ];
-                      final map = <String, Track>{};
-                      for (final dt in defaultTracks) {
-                        map[dt.id] = dt;
+                      // Prefer live DB tracks so newly created specialties show immediately.
+                      const legacyIds = {
+                        '1787326651194000': 'web',
+                        '1787327901334000': 'mobile',
+                        '1794165775204000': 'ai_automation',
+                      };
+                      final items = <DropdownMenuItem<String>>[];
+                      final knownValues = <String>{};
+
+                      void addItem(String value, String label) {
+                        if (knownValues.contains(value)) return;
+                        knownValues.add(value);
+                        items.add(DropdownMenuItem(value: value, child: Text(label)));
                       }
-                      for (final tr in tracks) {
-                        map[tr.id] = tr;
+
+                      for (final tr in dbTracks) {
+                        final slug = legacyIds[tr.id];
+                        final value = slug ?? tr.id;
+                        final title = tr.name.getWithFallback(lang);
+                        addItem(value, title.isNotEmpty ? title : value);
                       }
-                      final allTracks = map.values.toList();
+
+                      // Fallback defaults if Firestore is empty / still loading.
+                      if (items.isEmpty) {
+                        addItem('web', t('webDevelopment'));
+                        addItem('mobile', t('mobileDevelopment'));
+                        addItem('ai_automation', t('aiAutomation'));
+                      } else {
+                        if (!knownValues.contains('web')) addItem('web', t('webDevelopment'));
+                        if (!knownValues.contains('mobile')) addItem('mobile', t('mobileDevelopment'));
+                        if (!knownValues.contains('ai_automation')) addItem('ai_automation', t('aiAutomation'));
+                      }
+
+                      final effectiveValue = knownValues.contains(_track)
+                          ? _track
+                          : (legacyIds[_track] != null && knownValues.contains(legacyIds[_track]) ? legacyIds[_track]! : knownValues.first);
 
                       return DropdownButtonFormField<String>(
-                        value: _track,
+                        value: effectiveValue,
                         isExpanded: true,
                         menuMaxHeight: 300,
                         decoration: InputDecoration(labelText: t('track')),
-                        items: allTracks.map((tr) => DropdownMenuItem(
-                          value: tr.id,
-                          child: Text(
-                            tr.name.get(l10n.languageCode),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        )).toList(),
-                        onChanged: (v) => setState(() => _track = v ?? 'web'),
+                        items: items,
+                        onChanged: (v) => setState(() => _track = v ?? effectiveValue),
                       );
                     },
                   ),
