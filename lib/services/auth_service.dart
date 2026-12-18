@@ -4,7 +4,8 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
-  GoogleSignIn? _google;
+  final GoogleSignIn _google = GoogleSignIn.instance;
+  Future<void>? _googleInitialization;
 
   Stream<User?> get userStream => _auth.authStateChanges();
 
@@ -23,15 +24,18 @@ class AuthService {
       final provider = GoogleAuthProvider();
       return _auth.signInWithPopup(provider);
     }
-    _google ??= GoogleSignIn();
-    final googleUser = await _google!.signIn();
-    if (googleUser == null) return null;
-    final googleAuth = await googleUser.authentication;
-    final credential = GoogleAuthProvider.credential(
-      accessToken: googleAuth.accessToken,
-      idToken: googleAuth.idToken,
-    );
-    return _auth.signInWithCredential(credential);
+    await (_googleInitialization ??= _google.initialize());
+    try {
+      final googleUser = await _google.authenticate();
+      final googleAuth = googleUser.authentication;
+      final credential = GoogleAuthProvider.credential(
+        idToken: googleAuth.idToken,
+      );
+      return _auth.signInWithCredential(credential);
+    } on GoogleSignInException catch (error) {
+      if (error.code == GoogleSignInExceptionCode.canceled) return null;
+      rethrow;
+    }
   }
 
   Future<void> resetPassword(String email) {
@@ -39,8 +43,10 @@ class AuthService {
   }
 
   Future<void> logout() async {
-    if (!kIsWeb) {
-      await _google?.signOut();
+    final googleInitialization = _googleInitialization;
+    if (!kIsWeb && googleInitialization != null) {
+      await googleInitialization;
+      await _google.signOut();
     }
     await _auth.signOut();
   }
